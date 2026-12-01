@@ -35,7 +35,7 @@ const SPEED_MS = [0, 900, 380, 140];
 function eraSlow(y) { return y < 1800 ? 1 : y < 1945 ? 1.4 : y < 2000 ? 1.9 : 2.6; }
 /* v1.14: interface size (the map canvas itself is never scaled, so clicks stay exact) */
 const UI_SCALES = [[1, "ปกติ"], [1.15, "ใหญ่"], [1.3, "ใหญ่มาก"], [1.5, "ใหญ่ที่สุด"]];
-function uiScale() { try { const v = parseFloat(localStorage.getItem("khwan_uiscale")); if (v > 0.8 && v < 2) return v; } catch (e) { /* ignore */ } return 1.15; }
+function uiScale() { try { const v = parseFloat(localStorage.getItem("khwan_uiscale")); if (v > 0.8 && v < 2) return v; } catch (e) { /* ignore */ } return window.innerWidth <= 760 || window.innerHeight <= 520 ? 1 : 1.15; } // phones start at normal size
 function applyUiScale(v) {
   try { localStorage.setItem("khwan_uiscale", String(v)); } catch (e) { /* ignore */ }
   document.documentElement.style.setProperty("--ui-scale", String(v));
@@ -49,6 +49,7 @@ function resetGameUI() {
   if (typeof UIDEV !== "undefined") { UIDEV.build = { rid: null, text: "", result: null, busy: false, stream: "" }; UIDEV.canalTo = {}; UIDEV.provSel = {}; UIDEV.provDraft = { regs: [], type: "changwat", name: "" }; UIDEV.capPick = null; }
 }
 const SAVE_KEY = "khwan_save_v1";
+const GAME_VERSION = "1.24";
 
 /* ---------- Boot ---------- */
 function boot(hotData) {
@@ -1205,7 +1206,7 @@ function showStart() {
       el("div", {}, el("label", { class: "small muted", for: "seedIn", text: "เลขสุ่มตั้งต้น (ใช้ซ้ำเพื่อทดลองเทียบ)" }), seedIn)),
     el("div", { style: "margin-top:8px" }, el("label", { class: "small muted", for: "diffIn", text: "ระดับความยาก" }), diffIn),
     slotBtns.length ? el("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:8px" }, el("span", { class: "small muted", text: "โหลดจากช่องบันทึก:" }), slotBtns) : null,
-    el("p", { class: "small muted", style: "margin-top:10px", text: "v0.7 · แผนที่ถึงจีนเหนือ เกาหลี ญี่ปุ่น · ประวัติศาสตร์ตั้งแต่บ้านเชียงถึง ค.ศ. 2025 แล้วต่อด้วยฉากสมมติถึง ค.ศ. 2100 (สงครามโลกครั้งที่ 3 ปี 2030 น้ำทะเลหนุน AI) · วิทยาการ 15 ด้านถึงยุคจรวด · จัดหัวเมืองและสร้างเมืองเองได้ · ควบคุมด้วย Space (หยุด/เล่น) และ 1-3 (ความเร็ว) · ฟีเจอร์ Claude ใช้ได้เมื่อเปิดใน Claude · ตัวเลขทั้งหมดเป็นสมมติฐานของโมเดล" }),
+    el("p", { class: "small muted", style: "margin-top:10px", text: `v${GAME_VERSION} · แผนที่อุษาคเนย์ถึงจีน เกาหลี ญี่ปุ่น และดินแดนโพ้นทะเล 62 แห่งทั่วโลก · ประวัติศาสตร์ตั้งแต่บ้านเชียงถึง ค.ศ. 2025 แล้วต่อด้วยฉากสมมติถึง ค.ศ. 2100 · ทุกเกมโลกเปลี่ยนไม่ซ้ำกัน · ผู้ปกครองทุกคนเป็นคนสมมติ` }),
     el("div", { class: "row", style: "justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap" },
       savedInfo ? el("button", { class: "btn ghost", onclick: () => { try { deserialize(saved); resetGameUI(); closeModal(); setSpeed(0); renderAll(); } catch (e) { queueToast("โหลดเกมเดิมไม่ได้"); flushToasts(); } } }, `เล่นต่อ: ${savedInfo}`) : null,
       el("button", { class: "btn", onclick: () => {
