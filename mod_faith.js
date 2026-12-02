@@ -452,7 +452,7 @@ function fth_langSummary() {
 function fth_doctrinePick(fields, opts, label, icon) {
   const cur = fields.map((f) => fth_ui[f]).filter(Boolean);
   return pickChips({ multi: true, label, cls: "sm", value: cur, onChange: (v) => { const k = v.slice(-2); fields.forEach((f, i) => { fth_ui[f] = k[i] || ""; }); renderAll(); },
-    items: opts.map((k) => ({ v: k, icon, t: DATA.DOCTRINES[k].name })) });
+    items: opts.map((k) => { const D = DATA.DOCTRINES[k]; return { v: k, icon, t: D.name, stats: Object.entries(D.mods || {}).map(([mk, mv]) => { const tx = modsText({ [mk]: mv }); return tx ? pkStat("", 0, tx) : null; }).concat(D.phi ? [pkStat("ใกล้ความเชื่อผี", D.phi, String(D.phi))] : []) }; }) });
 }
 function fth_pane() {
   const P = S.player, F = fth(), key = ourFaith(), R = P.religion, out = [];

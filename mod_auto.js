@@ -200,7 +200,7 @@ function aupCard(grp, title) {
 function aupInflCard() {
   const A = aup();
   return el("div", { class: "row small", style: "gap:8px;margin:4px 0 8px" }, el("span", { class: "muted", text: "อิทธิพลที่ระบบอัตโนมัติไม่แตะ" }),
-    pickChips({ label: "อิทธิพลสำรอง", cls: "sm", value: A.inflKeep || 30, onChange: (v) => { A.inflKeep = v; renderAll(); }, items: [10, 30, 50, 70].map((v) => ({ v, icon: "✨", t: String(v) })) }));
+    pickChips({ label: "อิทธิพลสำรอง", cls: "sm", value: A.inflKeep || 30, onChange: (v) => { A.inflKeep = v; renderAll(); }, items: [10, 30, 50, 70].map((v) => { const free = Math.max(0, Math.floor(S.player.influence - v)); return { v, icon: "✨", t: String(v), stats: [pkStat("ใช้ได้ตอนนี้", free, String(free))] }; }) }));
 }
 MODS.push({ id: "auto_ui", autoTop() { return [el("h3", { text: "ทหารและการทูต" }), aupInflCard(), aupCard("mil", "ทหารอัตโนมัติ"), aupCard("dip", "การทูตอัตโนมัติ")]; } });
 

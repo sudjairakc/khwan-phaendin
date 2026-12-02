@@ -23,9 +23,34 @@ const tag = (t, cls = "") => el("span", { class: "tag " + cls, text: t });
 const signed = (v, d = 0) => (v > 0 ? "+" : "") + (d ? v.toFixed(d) : Math.round(v));
 /* v1.26: picker chips: radio / checkbox cards with an icon, used instead of dropdowns.
  * o = { items: [{ v, icon, t, sub, dis, title }], value (single) | [values] (multi), multi, all, onChange(v), label, cls } */
+/* v1.30: every option can carry a few stats; the best and worst value of each stat across the options is coloured
+   stats: [{ t: "label", v: number, s: "shown text", hi: true (higher is better) | false (lower is better) | undefined (no compare) }] */
+function pkStat(t, v, s, hi) { return { t, v, s: s === undefined ? String(v) : s, hi }; }
+function pkRank(items) {
+  const rank = {}, by = {};
+  items.forEach((i) => (i.stats || []).forEach((x) => { if (x && typeof x.v === "number" && Number.isFinite(x.v) && x.hi !== undefined && !i.dis) (by[x.t] = by[x.t] || []).push(x.v); }));
+  // colour only what stands out: a best or worst shared by more than half the options is left plain
+  for (const t in by) {
+    const vs = by[t], mx = Math.max(...vs), mn = Math.min(...vs), half = Math.max(1, vs.length / 2), cnt = (x) => vs.filter((v) => Math.abs(v - x) < 1e-9).length;
+    if (mx - mn > 1e-9 && vs.length > 1) rank[t] = { mx: cnt(mx) <= half ? mx : NaN, mn: cnt(mn) <= half ? mn : NaN };
+  }
+  return rank;
+}
+function pkStats(i, rank) {
+  const st = (i.stats || []).filter(Boolean); if (!st.length) return null;
+  return el("span", { class: "pst" }, st.map((x) => {
+    const r = rank[x.t]; let c = "";
+    if (r && !i.dis && typeof x.v === "number") { const good = x.hi ? r.mx : r.mn, bad = x.hi ? r.mn : r.mx; c = Math.abs(x.v - good) < 1e-9 ? " best" : Math.abs(x.v - bad) < 1e-9 ? " worst" : ""; }
+    return el("span", { class: "sv" + c }, x.t ? el("i", { text: x.t }) : null, el("span", { text: x.s }));
+  }));
+}
+function diffStats(k) {
+  const D = DIFFICULTY[k], th = typeof THR_DIFF !== "undefined" ? THR_DIFF[k] : null;
+  return [pkStat("ป้องกันเมือง", D.def, `×${D.def}`, true), pkStat("อิทธิพลฟื้น", D.regen, `×${D.regen}`, true), pkStat("ภัยร้าย", D.bad, `×${D.bad}`, false), th ? pkStat("ศัตรูบุก", th, `×${th}`, false) : null];
+}
 function pickChips(o) {
   const multi = !!o.multi, cur = multi ? (o.value || []) : o.value, name = "pk" + (++pickChips.n);
-  const kids = [];
+  const kids = [], rank = pkRank(o.items), hasSt = o.items.some((i) => i.stats && i.stats.length);
   if (multi && o.all) {
     const en = o.items.filter((i) => !i.dis), nOn = en.filter((i) => cur.includes(i.v)).length, full = nOn > 0 && nOn === en.length;
     const box = el("input", { type: "checkbox", checked: full || null, onchange: (e) => o.onChange(e.target.checked ? en.map((i) => i.v) : []) });
@@ -41,9 +66,10 @@ function pickChips(o) {
         if (multi) o.onChange(e.target.checked ? [...cur, i.v] : cur.filter((x) => x !== i.v)); else o.onChange(i.v); } });
     kids.push(el("label", { class: "pick" + (on ? " on" : "") + (i.dis ? " dis" : ""), title: i.title || null }, inp,
       i.icon ? el("span", { class: "ic", "aria-hidden": "true" }, i.icon) : null,
-      el("span", { class: "tx" }, el("b", { text: i.t }), i.sub ? el("small", { text: i.sub }) : null)));
+      el("span", { class: "tx" }, el("b", { text: i.t }), i.sub ? el("small", { text: i.sub }) : null, pkStats(i, rank)),
+      i.rec ? el("span", { class: "prec", title: i.rec === true ? "แนะนำ" : i.rec }, "⭐") : null));
   });
-  return el("div", { class: "picks " + (o.cls || ""), role: multi ? "group" : "radiogroup", "aria-label": o.label || null }, kids);
+  return el("div", { class: "picks " + (o.cls || "") + (hasSt ? " hasst" : ""), role: multi ? "group" : "radiogroup", "aria-label": o.label || null }, kids);
 }
 pickChips.n = 0;
 
@@ -75,7 +101,7 @@ function resetGameUI() {
   if (typeof UIDEV !== "undefined") { UIDEV.build = { rid: null, text: "", result: null, busy: false, stream: "" }; UIDEV.canalTo = {}; UIDEV.provSel = {}; UIDEV.provDraft = { regs: [], type: "changwat", name: "" }; UIDEV.capPick = null; }
 }
 const SAVE_KEY = "khwan_save_v1";
-const GAME_VERSION = "1.29";
+const GAME_VERSION = "1.30";
 
 /* ---------- Boot ---------- */
 function boot(hotData) {
@@ -847,7 +873,7 @@ function paneResearch() {
       items: UI_SCALES.map(([v, n], i) => ({ v, icon: ["🔤", "🔠", "🅰️", "🔍"][i] || "🔤", t: n })) }),
     el("label", { class: "row", style: "margin-top:8px;gap:6px" }, el("input", { type: "checkbox", checked: helpOpen() || null, onchange: (e) => { try { localStorage.setItem("khwan_help", e.target.checked ? "1" : "0"); } catch (x) { /* storage off */ } renderPane(); } }), "แสดงคำอธิบายยาวทุกจุด (ไม่ต้องกดเปิด)"),
     el("div", { style: "margin-top:6px", text: "ระดับความยาก" }), pickChips({ label: "ระดับความยาก", cls: "sm", value: S.difficulty || "normal", onChange: (v) => { S.difficulty = v; log(`เปลี่ยนระดับความยากเป็น${DIFFICULTY[S.difficulty].name}`, "info"); renderPane(); },
-      items: Object.entries(DIFFICULTY).map(([k, v]) => ({ v: k, icon: { easy: "🌱", normal: "⚖️", hard: "🔥" }[k] || "⚖️", t: v.name, title: v.desc })) }),
+      items: Object.entries(DIFFICULTY).map(([k, v]) => ({ v: k, icon: { easy: "🌱", normal: "⚖️", hard: "🔥" }[k] || "⚖️", t: v.name, title: v.desc, stats: diffStats(k) })) }),
     el("button", { class: "btn ghost sm", style: "margin-top:6px", onclick: startTutorial }, "ดูบทสอนเล่นอีกครั้ง"),
     el("div", { style: "margin-top:6px", text: "ตัดสินใจเหตุการณ์" }), autoEvSelect(),
     el("label", { class: "row", style: "margin-top:6px" }, el("input", { type: "checkbox", checked: S.settings.pauseMinor, onchange: (e) => { S.settings.pauseMinor = e.target.checked; } }), "หยุดเกมทุกเหตุการณ์ (รวมเหตุการณ์เล็ก)"),
@@ -1394,7 +1420,7 @@ function showStart() {
   const DIFF_ICON = { easy: "🌱", normal: "⚖️", hard: "🔥" };
   const diffBox = el("div", {}), pathBox = el("div", {});
   const drawDiff = () => diffBox.replaceChildren(pickChips({ label: "ระดับความยาก", cls: "wide", value: pickDiff, onChange: (v) => { pickDiff = v; drawDiff(); },
-    items: Object.entries(DIFFICULTY).map(([k, v]) => ({ v: k, icon: DIFF_ICON[k] || "⚖️", t: v.name, sub: v.desc })) }));
+    items: Object.entries(DIFFICULTY).map(([k, v]) => ({ v: k, icon: DIFF_ICON[k] || "⚖️", t: v.name, sub: v.desc, stats: diffStats(k) })) }));
   const drawPath = () => { if (typeof pthPathCards === "function") pathBox.replaceChildren(pthPathCards(pickPath, (id) => { pickPath = id; drawPath(); }, { none: true })); };
   drawDiff(); drawPath();
   const slotBtns = [1, 2, 3].map((n) => { const si = slotInfo(n); return si ? el("button", { class: "btn ghost sm", onclick: () => loadSlot(n) }, `ช่อง ${n}: ${si.nation} · ${fmtYear(si.year)}`) : null; }).filter(Boolean);
@@ -1408,7 +1434,8 @@ function showStart() {
   function drawRoutes() {
     if (!hasOrg) return;
     regSel.replaceChildren(pickChips({ label: "เมืองเกิด", cls: "sm", value: pickReg, onChange: (v) => { pickReg = v; pickRoute = orgRoutesAt(v)[0].id; drawRoutes(); },
-      items: ORG_BIRTH.map((id) => { const l = orgRoutesAt(id); return { v: id, icon: ORG_ICON[l[0].tier] || "🛖", t: REG[id].name, sub: l.map((r) => r.name.replace(/^รูท/, "")).join(" / ") }; }) }));
+      items: ORG_BIRTH.map((id) => { const l = orgRoutesAt(id), g = REG[id]; return { v: id, icon: ORG_ICON[l[0].tier] || "🛖", t: g.name, sub: l.map((r) => r.name.replace(/^รูท/, "")).join(" / "),
+        stats: [pkStat("คน", g.pop, fmtPop(g.pop * 1000), true), pkStat("", 0, DATA.TERRAIN[g.terrain].name), MAP.coastal[id] ? pkStat("", 0, "⚓ ริมทะเล") : null, pkStat("ทางเลือก", l.length, `${l.length} รูท`, true)] }; }) }));
     eyebrow.textContent = `2,000 ปีก่อน ค.ศ. · ${REG[pickReg].name}`;
     const g = REG[pickReg], who = `${g.tribe} · ${Object.keys(g.eth).map((e) => DATA.ETH[e].name).join(", ")} · ประชากร ${fmtPop(g.pop * 1000)}`;
     routeBox.replaceChildren(...orgRoutesAt(pickReg).map((rt) => el("button", { type: "button", class: "card route" + (rt.id === pickRoute ? " on" : ""), "aria-pressed": String(rt.id === pickRoute), onclick: () => { pickRoute = rt.id; drawRoutes(); } },

@@ -173,7 +173,9 @@ function paneProv() {
   // capital
   const regs = d.regs.slice().sort((a, b) => REG[a.id].name.localeCompare(REG[b.id].name, "th"));
   const capSel = pickChips({ label: "ย้ายเมืองหลวงไปที่", cls: "sm", value: UIDEV.capPick || P.capital, onChange: (v) => { UIDEV.capPick = v; renderPane(); },
-    items: regs.map((r) => ({ v: r.id, icon: r.id === P.capital ? "👑" : MAP.coastal[r.id] ? "⚓" : "🏘️", t: REG[r.id].name, sub: r.id === P.capital ? "ปัจจุบัน" : `ภักดี ${Math.round(r.loyalty)}` })) });
+    items: regs.map((r) => { const c = MAP.center[r.id], far = d.regs.reduce((a, o) => a + Math.hypot(MAP.center[o.id][0] - c[0], MAP.center[o.id][1] - c[1]), 0) / Math.max(1, d.regs.length);
+      return { v: r.id, icon: r.id === P.capital ? "👑" : MAP.coastal[r.id] ? "⚓" : "🏘️", t: REG[r.id].name, sub: r.id === P.capital ? "ปัจจุบัน" : null,
+        stats: regStats([r.id]).concat([pkStat("ไกลเมืองอื่นเฉลี่ย", Math.round(far * 10) / 10, `${Math.round(far * 10) / 10} ช่อง`, false)]) }; }) });
   const pick = UIDEV.capPick && UIDEV.capPick !== P.capital && S.regions[UIDEV.capPick] && S.regions[UIDEV.capPick].owner === "P" ? UIDEV.capPick : null;
   const dreamBox = el("input", { type: "checkbox", id: "capDream", checked: UI.dream || null, onchange: (e) => { UI.dream = e.target.checked; } });
   out.push(el("div", { class: "card" },
@@ -212,7 +214,7 @@ function paneProv() {
   out.push(el("div", { class: "card" },
     el("div", { class: "small muted", text: "เลือกพื้นที่ที่จะรวมเป็นเขตใหม่ (ดึงออกจากเขตเดิม)" }),
     pickChips({ multi: true, all: true, label: "พื้นที่ของเขตใหม่", cls: "sm", value: D.regs, onChange: (v) => { D.regs = v; renderPane(); },
-      items: regs.map((r) => { const pv = provOf(r.id); return { v: r.id, icon: r.id === P.capital ? "👑" : MAP.coastal[r.id] ? "⚓" : "🏘️", t: REG[r.id].name, sub: pv ? pv.name : "" }; }) }),
+      items: regs.map((r) => { const pv = provOf(r.id); return { v: r.id, icon: r.id === P.capital ? "👑" : MAP.coastal[r.id] ? "⚓" : "🏘️", t: REG[r.id].name, sub: pv ? pv.name : "", stats: regStats([r.id]) }; }) }),
     adminChips(D.type, (v) => { D.type = v; renderPane(); }, "แบบการปกครองของเขตใหม่"),
     el("div", { style: "display:grid;grid-template-columns:1fr;gap:6px" },
       el("div", { class: "row", style: "gap:4px;min-width:0" }, el("input", { type: "text", maxlength: 30, placeholder: "ชื่อเขต", style: "min-width:0", value: D.name, oninput: (e) => { D.name = e.target.value; } }), el("button", { class: "btn ghost sm", title: "สุ่มชื่อ", onclick: () => { D.name = randomProvName(); renderPane(); } }, "สุ่ม"))),
@@ -302,6 +304,10 @@ function kraCard(rid) {
       el("button", { class: "btn sm ghost", disabled: !paid.ok, title: paid.why, onclick: () => go(paid) }, paid.ok ? `จ้างแรงงาน · ทรัพย์ ${paid.cost}` : `จ้างแรงงาน: ${paid.why}`)));
 }
 
+function canalStats(a, b) {
+  const k = canalInfo(a, b, false);
+  return [pkStat("ทรัพย์", k.cost, String(k.cost), false), pkStat("ใช้เวลา", k.years, `${k.years} ปี`, false), pkStat("โอกาส", Math.round(k.p * 100), `${pct(k.p)}%`, true), k.shortcut ? pkStat("ย่นทางทะเล", k.shortcut, `${k.shortcut} ช่อง`, true) : null];
+}
 /* ---------- Canal card (region pane, any owned region) ---------- */
 function canalCard(rid) {
   if (S.regions[rid].owner !== "P") return null;
@@ -317,7 +323,7 @@ function canalCard(rid) {
   box.append(
     el("p", { class: "small muted", text: "เชื่อมไปพื้นที่ติดกัน ทั้งสองฝั่งได้การค้า +2 ระยะทางถึงเมืองหลวงสั้นลง ที่ราบได้น้ำทำนาเพิ่ม" }),
     pickChips({ label: "ขุดคลองไปที่", value: to, onChange: (v) => { UIDEV.canalTo[rid] = v; renderPane(); },
-      items: targets.map((n) => ({ v: n, icon: canalShortcut(rid, n) ? "🚢" : "🛶", t: REG[n].name, sub: [S.regions[n].owner !== "P" ? (S.polities[S.regions[n].owner] || {}).name : "", canalShortcut(rid, n) ? "ทางลัดทะเล" : ""].filter(Boolean).join(" · ") })) }),
+      items: targets.map((n) => ({ v: n, icon: canalShortcut(rid, n) ? "🚢" : "🛶", t: REG[n].name, sub: [S.regions[n].owner !== "P" ? (S.polities[S.regions[n].owner] || {}).name : "", canalShortcut(rid, n) ? "ทางลัดทะเล" : ""].filter(Boolean).join(" · "), stats: canalStats(rid, n) })) }),
     el("div", { class: "tags", style: "margin-top:6px" }, tag(`${free.years} ปี`), tag(`โอกาส ${pct(free.p)}%`, free.p >= 0.5 ? "good" : "warn"), free.dig > 1 ? tag(`ขุดยาก ×${free.dig}`, "warn") : null, free.shortcut ? tag("ทางลัดทะเล", "gold") : null, free.joint ? tag("ขุดร่วมกับเพื่อนบ้าน", "good") : null),
     el("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" },
       el("button", { class: "btn sm", disabled: !free.ok, title: free.why, onclick: () => go(free) }, free.ok ? `เกณฑ์แรงงาน · ทรัพย์ ${free.cost}` : free.why),
@@ -391,19 +397,36 @@ function autoExtraToggles(set, canal, works) {
     box("canal", canal, "ขุดคลองอัตโนมัติ"), box("works", works, "งานป้องกันภัยและวัดหลวงอัตโนมัติ"));
 }
 /* v1.26: shared pickers (chips instead of dropdowns) */
+function adminNeedText(a) {
+  const n = a.needs || {}, P = S.player, out = [];
+  if (n.central && P.central < n.central) out.push(`ต้องรวมศูนย์ ${n.central}`);
+  if (n.wisdom && P.wisdom < n.wisdom) out.push(`ต้องปัญญาผู้คน ${n.wisdom}`);
+  if (n.tech && !hasTech(n.tech)) out.push(`ต้องรู้${(DATA.TECHS[n.tech] || {}).name || n.tech}`);
+  return out.join(" · ");
+}
+function adminStats(a) {
+  return [pkStat("ภาษี", a.tax, `×${a.tax}`, true), pkStat("รวมศูนย์", a.central, signed(a.central), true), pkStat("ภักดี", a.loy, signed(a.loy), true),
+    pkStat("คนต่างวัฒนธรรม", a.loyDiverse, signed(a.loyDiverse), true), pkStat("ภาระ", a.weight, `×${a.weight}`, false), a.trade ? pkStat("การค้า", a.trade, `+${a.trade}`) : null];
+}
 function adminChips(val, set, label) {
-  return pickChips({ label, cls: "sm", value: val, onChange: set, items: Object.entries(DATA.ADMIN).map(([k, a]) => ({ v: k, icon: a.icon || "🏘️", t: a.name, title: a.full })) });
+  return pickChips({ label, cls: "sm", value: val, onChange: set, items: Object.entries(DATA.ADMIN).map(([k, a]) => ({ v: k, icon: a.icon || "🏘️", t: a.name, title: a.full, sub: adminNeedText(a) || null, stats: adminStats(a) })) });
 }
 function focusChips(val, set, label, offText) {
   return pickChips({ label, cls: "sm", value: val, onChange: set,
-    items: [{ v: "", icon: "✋", t: offText || "ปิด", sub: "สั่งเอง" }].concat(Object.entries(AUTO_FOCUS).map(([k, F]) => ({ v: k, icon: F.icon || "🏗️", t: F.name }))) });
+    items: [{ v: "", icon: "✋", t: offText || "ปิด", sub: "สั่งเอง" }].concat(Object.entries(AUTO_FOCUS).map(([k, F]) => ({ v: k, icon: F.icon || "🏗️", t: F.name,
+      sub: Object.keys(F.w).length ? `เน้น ${Object.entries(F.w).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([l]) => (DATA.BUILD[l] || {}).name || l).join(", ")}` : "ทุกอย่างพอๆ กัน" }))) });
 }
 function provPickChips(provs, label) {
   const P = S.player, pick = (UIDEV.provPick || []).filter((id) => provs.some((p) => p.id === id)); UIDEV.provPick = pick;
   return pickChips({ multi: true, all: true, label, value: pick, onChange: (v) => { UIDEV.provPick = v; renderPane(); },
     items: provs.map((p) => ({ v: p.id, icon: p.regs.includes(P.capital) ? "👑" : (DATA.ADMIN[p.type] || {}).icon || "🏘️", t: p.name,
-      sub: `${DATA.ADMIN[p.type].name} · ${p.regs.length} พื้นที่${p.auto && AUTO_FOCUS[p.auto] ? ` · ${AUTO_FOCUS[p.auto].icon || ""}${AUTO_FOCUS[p.auto].name}` : ""}` })) });
+      sub: `${DATA.ADMIN[p.type].name} · ${p.regs.length} พื้นที่${p.auto && AUTO_FOCUS[p.auto] ? ` · ${AUTO_FOCUS[p.auto].icon || ""}${AUTO_FOCUS[p.auto].name}` : ""}`, stats: provStats(p) })) });
 }
+function regStats(rids) {
+  const rs = rids.map((id) => S.regions[id]), pop = rs.reduce((a, r) => a + r.pop, 0), loy = rs.reduce((a, r) => a + r.loyalty, 0) / Math.max(1, rs.length);
+  return [pkStat("คน", pop, fmtPop(pop), true), pkStat("ภักดี", Math.round(loy), String(Math.round(loy)), true)];
+}
+function provStats(p) { return regStats(p.regs); }
 function provPicked(provs) { const pick = UIDEV.provPick || []; return provs.filter((p) => pick.includes(p.id)); }
 /* auto-build focus for the picked provinces (none picked = every province) */
 function autoBulkPart(provs) {
@@ -437,7 +460,7 @@ function provBulkCard(provs) {
     provPickChips(provs, "เลือกเขต"),
     el("div", { class: "sec" }, el("b", { class: "small", text: "รวมเป็นเขตเดียว" }),
       pick.length >= 2 ? [el("div", { class: "small muted", text: "เขตหลัก (ชื่อและแบบการปกครองของเขตนี้จะใช้กับทั้งหมด)" }),
-        pickChips({ label: "เขตหลัก", cls: "sm", value: into, onChange: (v) => { UIDEV.mergeInto = v; renderPane(); }, items: pick.map((p) => ({ v: p.id, icon: (DATA.ADMIN[p.type] || {}).icon || "🏘️", t: p.name, sub: DATA.ADMIN[p.type].name })) }),
+        pickChips({ label: "เขตหลัก", cls: "sm", value: into, onChange: (v) => { UIDEV.mergeInto = v; renderPane(); }, items: pick.map((p) => ({ v: p.id, icon: (DATA.ADMIN[p.type] || {}).icon || "🏘️", t: p.name, sub: DATA.ADMIN[p.type].name, stats: provStats(p).concat([pkStat("ภาษี", DATA.ADMIN[p.type].tax, `×${DATA.ADMIN[p.type].tax}`, true)]) })) }),
         el("div", { class: "small", text: err || (provNeedsRoll(spec) ? `รวม ${main.regs.length + spec.regs.length} พื้นที่ · ${provPreviewText({ regs: spec.regs, type: main.type })}` : `รวม ${main.regs.length + spec.regs.length} พื้นที่ · แบบเดียวกัน ไม่ต้องทอย (อิทธิพล 3)`) })]
         : el("div", { class: "small muted", text: "เลือกอย่างน้อย 2 เขต" }),
       el("button", { class: "btn sm", style: "margin-top:6px", disabled: !spec || !!err || null, onclick: () => openProvModal(spec) }, spec ? `รวม ${others.length + 1} เขตเป็น${main.name}` : "รวมเขต")),
@@ -462,7 +485,7 @@ function townCanalCard(p) {
   const go = (a, to, k) => rollModal({ eyebrow: "ขุดคลอง", title: canalName(a, to), body: `ใช้${k.tool} นานราว ${k.years} ปี ${k.dig > 1 ? `ภูมิประเทศยาก (×${k.dig}) ` : ""}${k.shortcut ? `เป็นทางลัดเดินเรือ ย่นทางทะเลราว ${k.shortcut} ช่อง การค้าทั้งประเทศ +${Math.round(Math.min(0.25, k.shortcut * 0.015) * 100)}% ` : ""}${k.joint ? "ขุดร่วมกับเพื่อนบ้าน ไมตรี +20 " : ""}`, p: k.p, costLine: `ทรัพย์ ${k.cost}${k.paid ? " (จ้างแรงงาน)" : " (เกณฑ์แรงงาน)"} · ล้มเหลว: ได้ทรัพย์คืน 40%`, onRoll: (roll) => startCanal(a, to, k.paid, roll) });
   box.append(
     pickChips({ label: "เส้นคลอง", cls: "wide", value: key, onChange: (v) => { UIDEV.townCanal[p.id] = v; renderPane(); },
-      items: pairs.map(([x, y]) => { const k = canalInfo(x, y, false); return { v: x + ">" + y, icon: k.shortcut ? "🚢" : "🛶", t: `${REG[x].name} → ${REG[y].name}`, sub: `${p.regs.includes(y) ? "ในเมือง · " : S.regions[y].owner !== "P" ? "ร่วมกับเพื่อนบ้าน · " : ""}${k.shortcut ? "ทางลัดทะเล · " : ""}ทรัพย์ ${k.cost} · ${k.years} ปี` }; }) }),
+      items: pairs.map(([x, y]) => { const k = canalInfo(x, y, false); return { v: x + ">" + y, icon: k.shortcut ? "🚢" : "🛶", t: `${REG[x].name} → ${REG[y].name}`, sub: `${p.regs.includes(y) ? "ในเมือง" : S.regions[y].owner !== "P" ? "ร่วมกับเพื่อนบ้าน" : "ไปเมืองอื่นของเรา"}${k.shortcut ? " · ทางลัดทะเล" : ""}`, stats: canalStats(x, y) }; }) }),
     el("div", { class: "tags", style: "margin-top:6px" }, tag(`โอกาส ${pct(free.p)}%`, free.p >= 0.5 ? "good" : "warn"), free.dig > 1 ? tag(`ขุดยาก ×${free.dig}`, "warn") : null, free.shortcut ? tag("ทางลัดทะเล", "gold") : null),
     el("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" },
       el("button", { class: "btn sm", disabled: !free.ok, title: free.why, onclick: () => go(a, to, free) }, free.ok ? `เกณฑ์แรงงาน · ทรัพย์ ${free.cost}` : free.why),
@@ -519,7 +542,7 @@ function linkCard(regs) {
   box.append(
     el("p", { class: "small muted", text: "ลดระยะทางถึงเมืองหลวง (ความภักดีดีขึ้น) และเพิ่มการค้าทั้งสองปลาย ใช้ช่องก่อสร้างหนึ่งช่อง" }),
     pickChips({ label: "เส้นทาง", cls: "wide", value: cur, onChange: (v) => { UIDEV.linkSel[key0] = v; renderPane(); },
-      items: opts.map((o) => ({ v: `${o.t}|${o.a}|${o.b}`, icon: { expressway: "🛣️", hsr: "🚄", bridge: "🌉" }[o.t] || "🛤️", t: `${REG[o.a].name} → ${REG[o.b].name}`, sub: `${LINKS[o.t].name} · ทรัพย์ ${linkInfo(o.a, o.b, o.t).cost}` })) }),
+      items: opts.map((o) => ({ v: `${o.t}|${o.a}|${o.b}`, icon: { expressway: "🛣️", hsr: "🚄", bridge: "🌉" }[o.t] || "🛤️", t: `${REG[o.a].name} → ${REG[o.b].name}`, sub: LINKS[o.t].name, stats: (() => { const L = LINKS[o.t], k2 = linkInfo(o.a, o.b, o.t); return [pkStat("ทรัพย์", k2.cost, String(k2.cost), false), pkStat("ใช้เวลา", k2.years, `${k2.years} ปี`, false), pkStat("การค้าต่อปลาย", L.trade, `+${L.trade}`, true), pkStat("ระยะทาง", L.dist, `×${L.dist}`, false)]; })() })) }),
     el("div", { class: "tags", style: "margin-top:6px" }, tag(`${k.years} ปี`), tag(`การค้า +${LINKS[t].trade} ต่อปลาย`), tag(`ระยะทาง ×${LINKS[t].dist}`)),
     el("button", { class: "btn sm", style: "margin-top:6px", disabled: !k.ok, title: k.why, onclick: () => { const r = startLink(a, b, t); queueToast(r.msg || r.why); flushToasts(); renderAll(); } }, k.ok ? `สร้าง · ทรัพย์ ${k.cost}` : k.why));
   return box;
@@ -539,7 +562,8 @@ function paneAuto() {
   // summary
   const cap = Math.max(60, gross * 8), fund = Math.round(P.autoFund || 0);
   const resSel = pickChips({ label: "เงินสำรอง", cls: "sm", value: P.autoResYears || 4, onChange: (v) => { P.autoResYears = v; renderAll(); },
-    items: [1, 2, 4, 8].map((y) => ({ v: y, icon: "🏺", t: `สำรอง ${y} ปี`, sub: "ของรายได้" })) });
+    items: [1, 2, 4, 8].map((y) => { const keep = Math.round(Math.max(15, gross * y)), free = Math.max(0, Math.round(P.treasury - keep));
+      return { v: y, icon: "🏺", t: `สำรอง ${y} ปี`, sub: "ของรายได้", stats: [pkStat("กันไว้", keep, String(keep)), pkStat("ข้าหลวงใช้ได้ตอนนี้", free, String(free))] }; }) });
   out.push(el("div", { class: "card", style: running.length ? "border-color:var(--jade)" : "" },
     el("div", { class: "row between" }, el("b", { text: running.length || polOn ? "ระบบอัตโนมัติกำลังทำงาน" : "ยังไม่ได้เปิดระบบอัตโนมัติ" }), tag(running.length || polOn ? `${running.length}/${provs.length} เขต · ${polOn} งานทหาร/ทูต` : "ปิด", running.length || polOn ? "good" : "warn")),
     el("div", { class: "tags", style: "margin-top:6px" }, tag(`สร้างอัตโนมัติ ${onB} เขต`, onB ? "good" : ""), tag(`ขุดคลอง ${onC} เขต`, onC ? "good" : ""), tag(`ป้องกันภัย/วัดหลวง ${onW} เขต`, onW ? "good" : ""), tag(`วิจัยต่อเอง ${S.settings.autoResearch ? "เปิด" : "ปิด"}`, S.settings.autoResearch ? "good" : ""), tag(`กำลังสร้าง ${busy} งาน`, busy ? "gold" : "")),

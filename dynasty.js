@@ -181,7 +181,7 @@ function dynCard() {
   if (!dynastic()) return el("div", { class: "card small muted", style: "margin-top:8px", text: `${DATA.GOV.succession.opts[P.gov.succession].name}: ผู้นำมาจากการเลือก ดำรงตำแหน่งตามวาระ ไม่สืบสายเลือด · ผู้นำในอดีต ${D.past.length} คน${D.family.length ? ` · ${D.house} ยังอยู่ ${D.family.length} คน` : ""}` });
   const heir = chosenHeir(), def = defaultHeir();
   const fam = D.family.slice().sort((a, b) => b.age - a.age);
-  const eduSel = pickChips({ label: "วิชาที่จะให้เรียน", cls: "wide", value: UIDYN.edu, onChange: (v) => { UIDYN.edu = v; }, items: Object.entries(EDU).map(([k, E], i) => ({ v: k, icon: { rule: "📜", war: "⚔️", faith: "🕉️", learn: "📚", trade: "💰" }[k] || "📚", t: E.name, sub: E.desc })) });
+  const eduSel = pickChips({ label: "วิชาที่จะให้เรียน", cls: "wide", value: UIDYN.edu, onChange: (v) => { UIDYN.edu = v; }, items: Object.entries(EDU).map(([k, E], i) => ({ v: k, icon: { rule: "📜", war: "⚔️", faith: "🕉️", learn: "📚", trade: "💰" }[k] || "📚", t: E.name, stats: [pkStat("ความสามารถ", E.ability, `+${E.ability}`, true), E.trait ? pkStat("อาจได้นิสัย", 0, (DATA.TRAITS[E.trait] || {}).name || E.trait) : null] })) });
   const row = (m) => el("div", { style: "padding:6px 0;border-bottom:1px dashed #2c251e" },
     el("div", { class: "row between" }, el("div", {}, el("b", { text: m.name }), el("span", { class: "small muted", text: ` · ${kinName(m)} · อายุ ${Math.floor(m.age)} · ความสามารถ ${m.ability.toFixed(1)}/10` })),
       el("div", { class: "tags" }, heir && heir.id === m.id ? tag("ทายาท", "gold") : null, def && def.id === m.id && (!heir || heir.id !== m.id) ? tag("ทายาทตามกฎ") : null)),

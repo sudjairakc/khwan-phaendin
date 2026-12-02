@@ -357,3 +357,14 @@ if (typeof I18N_MOD !== "undefined") Object.assign(I18N_MOD, {
   "แสดงคำอธิบายยาวทุกจุด (ไม่ต้องกดเปิด)": "Show every long explanation (no need to open them)", "เลือกหลายเขตพร้อมกัน": "Pick several provinces", "▶ สั่งทำ 1 รอบ": "▶ Run one round",
  "🎲 ให้ขวัญเลือกครั้งนี้": "🎲 Let Khwan pick this time", "หรือให้ขวัญเลือกทุกครั้ง:": "or let Khwan pick every time:",
 });
+
+/* v1.30: stat labels shown inside picker options */
+Object.assign(I18N_MOD, {
+  "ป้องกันเมือง": "Town defence", "อิทธิพลฟื้น": "Influence regen", "ภัยร้าย": "Disasters", "ศัตรูบุก": "Invasions", "แนะนำ": "Recommended",
+  "⚓ ริมทะเล": "⚓ Coastal", "ทางเลือก": "Routes", "${…} รูท": "{1} routes", "ไกลเมืองอื่นเฉลี่ย": "Avg distance to towns", "${…} ช่อง": "{1} cells",
+  "ใช้เวลา": "Time", "โอกาส": "Chance", "ย่นทางทะเล": "Sea shortcut", "ต้องรวมศูนย์ ${…}": "Needs centralisation {1}", "ต้องปัญญาผู้คน ${…}": "Needs wisdom {1}",
+  "ต้องรู้${…}": "Needs {1}", "ภาษี": "Tax", "คนต่างวัฒนธรรม": "Other cultures", "ภาระ": "Burden", "เน้น ${…}": "Favours {1}", "ทุกอย่างพอๆ กัน": "Everything evenly",
+  "ไปเมืองอื่นของเรา": "To another of our towns", "การค้าต่อปลาย": "Trade per end", "กันไว้": "Kept back", "ข้าหลวงใช้ได้ตอนนี้": "Governors can spend now",
+  "ตีได้": "Siege", "~${…}%/ปี": "~{1}%/yr", "ป้อม": "Forts", "ใช้ได้ตอนนี้": "Usable now", "ใกล้ความเชื่อผี": "Close to spirit faith",
+  "ความสามารถ": "Ability", "อาจได้นิสัย": "May gain trait", "คน": "People", "ทรัพย์": "Treasury", "ภักดี": "Loyalty", "รวมศูนย์": "Centralisation", "การค้า": "Trade", "ระยะทาง": "Distance", "ไม่มี": "None",
+});

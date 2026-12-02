@@ -62,7 +62,9 @@ function warPanel() {
     const tg = siegeTargets(w); if (!UI.siegePick) UI.siegePick = {};
     if (!tg.includes(UI.siegePick[w.id])) UI.siegePick[w.id] = tg[0];
     const sel = pickChips({ label: "เลือกเมืองที่จะล้อม", value: UI.siegePick[w.id], onChange: (v) => { UI.siegePick[w.id] = v; renderPane(); },
-      items: tg.map((rid) => ({ v: rid, icon: "🏰", t: REG[rid].name, sub: `${S.polities[S.regions[rid].owner].name} · ~${Math.round(siegeRate(w, rid, true))}%/ปี` })) });
+      items: tg.map((rid) => { const rate = Math.round(siegeRate(w, rid, true)), f = typeof fortOf === "function" ? fortOf(rid) : 0, ter = DATA.TERRAIN[REG[rid].terrain];
+        return { v: rid, icon: "🏰", t: REG[rid].name, sub: `${S.polities[S.regions[rid].owner].name} · ${ter.name}`,
+          stats: [pkStat("ตีได้", rate, `~${rate}%/ปี`, true), pkStat("ป้อม", Math.round(f * 100) / 100, f ? `+${Math.round(f * 100)}%` : "ไม่มี", false), pkStat("คน", S.regions[rid].pop, fmtPop(S.regions[rid].pop), true), MAP.coastal[rid] ? pkStat("", 0, "⚓ ริมทะเล") : null] }; }) });
     out.push(el("div", { class: "card", style: "border-color:var(--vermilion)" },
       el("div", { class: "row between" }, el("b", { text: `สงครามกับ${side.join(" + ")}` }), el("span", { class: "small muted", text: `${w.by === "P" ? "เราประกาศ" : "เขาประกาศ"} ${fmtYear(w.start)} · ${S.year - w.start} ปี` })),
       el("div", { class: "row between small", style: "margin-top:6px" }, el("span", { text: "คะแนนสงคราม" }), el("b", { class: "num", style: `color:var(${sc >= 0 ? "--jade" : "--vermilion"})`, text: (sc > 0 ? "+" : "") + sc })),

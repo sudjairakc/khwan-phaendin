@@ -322,6 +322,16 @@ select { min-height: 34px; }
 .pick .tx b { font-weight: 600; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
 .pick .tx small { color: var(--muted); font-size: 11.5px; line-height: 1.3; overflow-wrap: anywhere; }
 .pick:hover { border-color: var(--gold-dim); }
+/* v1.30: stats inside options, best green / worst red */
+.picks.hasst { --pk: 168px; align-items: stretch; }
+.picks.hasst.wide { --pk: 220px; }
+.picks.hasst .pick { align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
+.pick .pst { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.pick .sv { font-size: 11px; line-height: 1.35; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.05); color: var(--paper); white-space: nowrap; }
+.pick .sv i { font-style: normal; color: var(--muted); margin-right: 3px; }
+.pick .sv.best { background: rgba(94,176,140,.18); color: var(--jade); }
+.pick .sv.worst { background: rgba(224,98,74,.14); color: var(--vermilion); }
+.pick .prec { position: absolute; top: 3px; right: 5px; font-size: 12px; }
 /* v1.29: overseas list — big tap rows, details open in place */
 .picks.wcont { display: flex; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding-bottom: 4px; }
 .picks.wcont .pick { flex: none; }
