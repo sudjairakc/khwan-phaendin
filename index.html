@@ -400,6 +400,19 @@ details.hint[open] > summary { color: var(--gold); }
 .alloc { grid-template-columns: 118px 1fr 42px; }
 .alloc label { display: flex; flex-direction: column; line-height: 1.25; }
 .alloc label small { font-size: 11px; }
+/* v1.28 map toolbar */
+.mapbar { align-items: center; }
+.mapbar .seg { display: inline-flex; background: rgba(21,17,15,.88); border: 1px solid var(--line); border-radius: 999px; padding: 2px; gap: 2px; flex: none; }
+.mapbar .seg button, .mapbar button.mtool { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; min-height: 34px; padding: 4px 12px; font-size: 13px; white-space: nowrap; flex: none; }
+.mapbar .seg button { background: transparent; border: 0; color: var(--paper); }
+.mapbar .seg button[aria-pressed="true"] { background: var(--gold); color: #1a140c; font-weight: 600; }
+.mapbar button.mtool { background: rgba(21,17,15,.88); border: 1px solid var(--line); color: var(--paper); }
+.mapbar button.mtool:hover, .mapbar .seg button:hover:not([aria-pressed="true"]) { border-color: var(--gold-dim); color: var(--gold); }
+.mapbar .ic { font-size: 15px; line-height: 1; } .mapbar .car { color: var(--muted); font-size: 11px; }
+.mappop { position: absolute; top: 54px; left: max(10px, env(safe-area-inset-left, 0px)); right: auto; z-index: 4; width: min(380px, calc(100% - 20px)); background: rgba(21,17,15,.97); border: 1px solid var(--gold-dim); border-radius: 12px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.layersbox.mappop { min-width: 0; }
+.zoombox button { background: rgba(21,17,15,.88); border-radius: 999px; }
+@media (max-width: 520px) { .mapbar .seg button span:not(.ic) { display: none; } .mapbar .seg button { padding: 4px 10px; } .mappop { top: 48px; } }
 </style>
 </head>
 <body>
@@ -461,6 +474,8 @@ details.hint[open] > summary { color: var(--gold); }
 <script src="mod_chaos.js" charset="utf-8"></script>
 <script src="mod_origin.js" charset="utf-8"></script>
 <script src="mod_path.js" charset="utf-8"></script>
+<script src="mod_threat.js" charset="utf-8"></script>
+<script src="mod_life.js" charset="utf-8"></script>
 <script src="ai.js" charset="utf-8"></script>
 <script src="uidev.js" charset="utf-8"></script>
 <script src="uieco.js" charset="utf-8"></script>

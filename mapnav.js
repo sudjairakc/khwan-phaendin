@@ -166,10 +166,14 @@ function setLayer(k, on) {
 function layersPanel() {
   const wrap = $("#map").parentElement; let box = document.getElementById("layersBox");
   if (box) { box.remove(); return; }
-  box = el("div", { id: "layersBox", class: "layersbox", role: "dialog", "aria-label": "ชั้นแผนที่" },
-    el("div", { class: "row between", style: "margin-bottom:6px" }, el("b", { text: "ชั้นแผนที่" }), el("button", { class: "btn ghost sm", onclick: () => box.remove() }, "ปิด")),
-    Object.entries(LAYERS).map(([k, L]) => el("label", { class: "row small", style: "gap:8px;padding:6px 0;cursor:pointer" },
-      el("input", { type: "checkbox", checked: layerOn(k) || null, onchange: (e) => setLayer(k, e.target.checked) }), el("span", { text: L.name }))));
+  const IC = { rivers: "🌊", roads: "🛤️", canals: "🛶", polLabels: "🏷️", regLabels: "🔤", war: "⚔️", motif: "🪷", works: "🏗️", thai: "🇹🇭" };
+  const keys = Object.keys(LAYERS);
+  const draw = () => box.replaceChildren(
+    el("div", { class: "row between", style: "margin-bottom:6px" }, el("b", { text: "ชั้นที่แสดงบนแผนที่" }), el("button", { class: "btn ghost sm", onclick: () => box.remove() }, "ปิด")),
+    pickChips({ multi: true, all: true, label: "ชั้นแผนที่", cls: "sm", value: keys.filter(layerOn), onChange: (v) => { keys.forEach((k) => setLayer(k, v.includes(k))); draw(); },
+      items: keys.map((k) => ({ v: k, icon: IC[k] || "🧩", t: LAYERS[k].name })) }));
+  box = el("div", { id: "layersBox", class: "layersbox mappop", role: "dialog", "aria-label": "ชั้นแผนที่" });
+  draw();
   wrap.append(box);
 }
 

@@ -201,7 +201,7 @@ defTech("softpower", "culture", "ซอฟต์พาวเวอร์แล�
  * local keys: popCap, growth, dist (multiplier per level), loy, def, trade (points added to the trade target)
  */
 DATA.BUILD = {
-  farm:    { dom: "agri", name: "นาและชลประทาน", lv: [["นาทดน้ำและคันนา", "paddy"], ["เหมืองฝายและทำนบ", "irrigation"], ["นาสองฤดูและคลองส่งน้ำ", "rice2"], ["สถานีเกษตรและปุ๋ย", "agrisci"], ["ฟาร์มเครื่องจักรและเขื่อน", "mechfarm"], ["ชลประทานเต็มพื้นที่", "greenrev"], ["ฟาร์มแม่นยำ-ฟาร์มแนวตั้ง", "precag"]], local: { popCap: 0.22 }, nat: { famine: 0.95 } },
+  farm:    { dom: "agri", name: "นาและชลประทาน", lv: [["นาทดน้ำและคันนา", "paddy"], ["นาดำทดน้ำเข้าแปลง", "irrigation"], ["นาสองฤดูและคลองส่งน้ำ", "rice2"], ["สถานีเกษตรและปุ๋ย", "agrisci"], ["ฟาร์มเครื่องจักรและเขื่อน", "mechfarm"], ["ชลประทานเต็มพื้นที่", "greenrev"], ["ฟาร์มแม่นยำ-ฟาร์มแนวตั้ง", "precag"]], local: { popCap: 0.22 }, nat: { famine: 0.95 } },
   road:    { dom: "land", name: "ถนนและราง", lv: [["ทางเกวียน", "cart"], ["ถนนหลวงและสะพาน", "roads"], ["ทางรถไฟ", "railway"], ["ถนนลาดยาง", "automobile"], ["ทางหลวงสี่เลน", "highway"], ["รถไฟความเร็วสูง", "hsr"], ["ไฮเปอร์ลูป", "maglev"]], local: { dist: 0.9, loy: 1.5, trade: 0.6 } },
   port:    { dom: "sea", name: "ท่าเรือ", coastal: true, lv: [["ท่าเรือชายฝั่ง", "canoe"], ["ท่าเรือมรสุม", "monsoon"], ["อู่ต่อสำเภา", "junk"], ["ท่าเรือข้ามสมุทร", "oceannav"], ["ท่าเรือกลไฟ", "steamship"], ["ท่าเรือน้ำลึก", "container"], ["ท่าเรืออัจฉริยะ", "smartport"]], local: { trade: 2.5, popCap: 0.05 } },
   air:     { dom: "air", name: "ลานบินและสนามบิน", lv: [["ลานจุดบั้งไฟ", "bangfai"], ["สนามบิน", "airplane"], ["ท่าอากาศยานนานาชาติ", "jet"]], local: { trade: 1.5, dist: 0.92, loy: 1 } },
@@ -218,6 +218,23 @@ DATA.BUILD = {
   city:    { dom: "urban", name: "ผังเมือง", lv: [["ผังเมืองตาราง", "cityplan"], ["บารายและระบบส่งน้ำ", "aqueduct"], ["ตึกคอนกรีตและประปา", "concrete"], ["รถไฟฟ้าและตึกสูง", "metro"], ["เมืองอัจฉริยะ", "smartcity"], ["เมืองลอยน้ำ-กำแพงทะเล", "floatcity"]], local: { popCap: 0.3, growth: 0.03, trade: 0.8 } },
   shrine:  { dom: "culture", name: "ศาสนสถานและแหล่งวัฒนธรรม", lv: [["หอผีเมือง", null], ["ศาสนสถานอิฐ", "brick"], ["มหาเจดีย์-ปราสาทหิน", "epic"], ["โรงมหรสพ", "folk"], ["หอศิลป์และโรงภาพยนตร์", "cinema"], ["แลนด์มาร์กระดับโลก", "tourism"]], local: { loy: 2 }, nat: { legitT: 1.5, cohesionT: 1 } },
 };
+/* v1.28: smaller, place-bound works. where(rid) says which regions can take them (ore in the ground, rivers, sea) */
+const BLD_ORE = { salt: "เกลือ", iron: "เหล็ก", copper: "ทองแดง", tin: "ดีบุก", gold: "ทอง", gem: "พลอย", jade: "หยก" };
+function bldOres(rid) { const g = REG[rid]; return g ? (g.res || []).filter((x) => BLD_ORE[x]) : []; }
+Object.assign(DATA.BUILD, {
+  mine:    { dom: "industry", name: "เหมืองแร่", where: (rid) => bldOres(rid).length > 0 || ["mountain", "highland"].includes(REG[rid].terrain), whereText: "ต้องมีแร่ในพื้นที่ หรือเป็นเขตภูเขา",
+             lv: [["บ่อแร่และเหมืองหาบ", "bronze"], ["เหมืองอุโมงค์", "iron"], ["เหมืองฉีดและเหมืองหลวง", "blast"], ["เหมืองเครื่องจักรไอน้ำ", "steam"], ["เรือขุดและเหมืองไฟฟ้า", "electricity"], ["เหมืองอัตโนมัติ", "automation"]],
+             local: { trade: 1.2, growth: -0.01, loy: -0.5 }, nat: { treasury: 0.05, output: 0.02, mil: 0.01 } },
+  weir:    { dom: "agri", name: "ฝายและอ่างเก็บน้ำ", where: (rid) => !["island", "desert", "steppe"].includes(REG[rid].terrain), whereText: "ต้องมีลำน้ำ (ไม่ใช่เกาะ ทะเลทราย หรือทุ่งหญ้า)",
+             lv: [["ฝายไม้ไผ่ของชาวบ้าน", "paddy"], ["ฝายหินและลำเหมือง", "irrigation"], ["ทำนบและสระเก็บน้ำ", "brick"], ["อ่างเก็บน้ำ", "concrete"], ["เขื่อนอเนกประสงค์", "grid"]],
+             local: { popCap: 0.12, growth: 0.02 }, nat: { famine: 0.93 } },
+  granary: { dom: "agri", name: "ยุ้งฉาง", lv: [["ยุ้งข้าวกลางหมู่บ้าน", "granary"], ["ฉางหลวงประจำเมือง", "bureaucracy"], ["คลังสำรองอาหาร", "statistics"], ["ไซโลและห้องเย็น", "electricity"]],
+             local: { loy: 1 }, nat: { famine: 0.9, stabT: 0.5 } },
+  craft:   { dom: "econ", name: "หัตถกรรม", lv: [["หม้อดินและกี่ทอผ้า", "weaving"], ["เตาเผาและโรงลูกปัด", "glass"], ["ช่างหลวงและเครื่องถ้วย", "epic"], ["โรงทอไหมและผ้าพิมพ์", "factory"], ["โอทอปและงานออกแบบ", "softpower"]],
+             local: { trade: 1, loy: 0.5 }, nat: { treasury: 0.02, cohesionT: 0.5 } },
+  fishery: { dom: "sea", name: "ประมงและนาเกลือ", coastal: true, lv: [["โป๊ะและเรือประมง", "canoe"], ["นาเกลือทะเล", "salt"], ["ท่าปลาและน้ำปลา", "junk"], ["เรือประมงยนต์และห้องเย็น", "engine_ic"], ["ฟาร์มทะเล", "genetics"]],
+             local: { popCap: 0.08, trade: 0.8 } },
+});
 DATA.BUILD_COST = [10, 20, 40, 80, 160, 320, 640, 1100];
 DATA.BUILD_YEARS = [3, 5, 6, 8, 8, 6, 5, 4];
 

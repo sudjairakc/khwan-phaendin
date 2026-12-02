@@ -345,10 +345,13 @@ function canalFx(rid) {
 
 /* ---------- Buildings ---------- */
 function bldLevel(r, line) { return (r.bld && r.bld[line]) || 0; }
+/* can this kind of work exist in this region at all (sea coast, ore, river) */
+function bldFits(line, rid) { const B = DATA.BUILD[line]; return !!B && (!B.coastal || !!MAP.coastal[rid]) && (!B.where || B.where(rid)); }
 function bldNext(r, line) {
   const B = DATA.BUILD[line], lv = bldLevel(r, line);
   if (lv >= B.lv.length) return null;
-  const [name, tech] = B.lv[lv];
+  let [name, tech] = B.lv[lv];
+  if (line === "mine" && lv === 0) { const o = bldOres(r.id); if (o.length) name = `บ่อ${o.map((x) => BLD_ORE[x]).join("และ")}`; } // name the first mine after its ore
   const m = computeMods();
   const years = Math.max(1, Math.round(DATA.BUILD_YEARS[lv] / (1 + m.output * 0.3)));
   return { level: lv + 1, name, tech, cost: DATA.BUILD_COST[lv], years, techOk: !tech || hasTech(tech) };
@@ -357,6 +360,7 @@ function canBuild(rid, line) {
   const r = S.regions[rid], B = DATA.BUILD[line];
   if (r.owner !== "P") return { ok: false, why: "ไม่ใช่พื้นที่ของเรา" };
   if (B.coastal && !MAP.coastal[rid]) return { ok: false, why: "ต้องติดทะเล" };
+  if (B.where && !B.where(rid)) return { ok: false, why: B.whereText || "พื้นที่นี้สร้างไม่ได้" };
   if (projs(r).some((p) => p.line === line)) return { ok: false, why: "กำลังสร้างสายนี้อยู่" };
   if (!freeSlot(rid)) return { ok: false, why: slotWhy(rid) };
   const n = bldNext(r, line);
@@ -549,10 +553,10 @@ function rouseTown(pid) {
 /* ---------- v1.12: automatic building per town / province ---------- */
 const AUTO_FOCUS = {
   balanced:  { name: "สมดุล", icon: "⚖️", w: {} },
-  economy:   { name: "เศรษฐกิจและการค้า", icon: "💰", w: { farm: 3, market: 3, road: 2, port: 2.5, industry: 2.5, power: 2 } },
-  military:  { name: "การทหาร", icon: "⚔️", w: { fort: 3.5, road: 2, industry: 2, port: 1.5, power: 1.5 } },
-  knowledge: { name: "ความรู้", icon: "📚", w: { school: 3.5, lab: 3.5, post: 2, health: 1.5 } },
-  people:    { name: "ความเป็นอยู่", icon: "🏡", w: { health: 3, farm: 2.5, city: 2.5, shrine: 2, school: 1.5 } },
+  economy:   { name: "เศรษฐกิจและการค้า", icon: "💰", w: { farm: 3, market: 3, road: 2, port: 2.5, industry: 2.5, power: 2, mine: 2.5, craft: 2, fishery: 2, weir: 1.5 } },
+  military:  { name: "การทหาร", icon: "⚔️", w: { fort: 3.5, road: 2, industry: 2, port: 1.5, power: 1.5, mine: 2, granary: 1.5 } },
+  knowledge: { name: "ความรู้", icon: "📚", w: { school: 3.5, lab: 3.5, post: 2, health: 1.5, craft: 1 } },
+  people:    { name: "ความเป็นอยู่", icon: "🏡", w: { health: 3, farm: 2.5, city: 2.5, shrine: 2, school: 1.5, weir: 2.5, granary: 2.5, fishery: 1.5 } },
 };
 /* best next upgrade for a region: highest focus weight per cost, lowest level first */
 function autoPick(rid, focus) {

@@ -55,9 +55,10 @@ const UI = {
   chronicle: "", chronBusy: false, forecast: "", foreBusy: false, fateBusy: false, aiErr: "",
   geom: { cs: 10, ox: 0, oy: 0, r0: 0, c0: 0, rows: 0, cols: 0 }, ticksSinceSave: 0, dl: null, view: "sea",
 };
-const SPEED_MS = [0, 900, 380, 140];
-/* v1.14: modern years are packed with events, so each one takes longer in real time */
-function eraSlow(y) { return y < 1800 ? 1 : y < 1945 ? 1.4 : y < 2000 ? 1.9 : 2.6; }
+const SPEED_MS = [0, 1500, 650, 220]; // v1.28: slower; ▶ is now about 1.5 s per turn
+/* v1.14: modern years are packed with events, so each one takes longer in real time.
+ * v1.28: early turns cover 3–5 years each, so they take longer too (a year should not fly by) */
+function eraSlow(y) { const step = typeof yearsPerTick === "function" && S ? yearsPerTick() : 1; return (y < 1800 ? 1 : y < 1945 ? 1.4 : y < 2000 ? 1.9 : 2.6) * (1 + (step - 1) * 0.15); }
 /* v1.14: interface size (the map canvas itself is never scaled, so clicks stay exact) */
 const UI_SCALES = [[1, "ปกติ"], [1.15, "ใหญ่"], [1.3, "ใหญ่มาก"], [1.5, "ใหญ่ที่สุด"]];
 function uiScale() { try { const v = parseFloat(localStorage.getItem("khwan_uiscale")); if (v > 0.8 && v < 2) return v; } catch (e) { /* ignore */ } return window.innerWidth <= 760 || window.innerHeight <= 520 ? 1 : 1.15; } // phones start at normal size
@@ -74,7 +75,7 @@ function resetGameUI() {
   if (typeof UIDEV !== "undefined") { UIDEV.build = { rid: null, text: "", result: null, busy: false, stream: "" }; UIDEV.canalTo = {}; UIDEV.provSel = {}; UIDEV.provDraft = { regs: [], type: "changwat", name: "" }; UIDEV.capPick = null; }
 }
 const SAVE_KEY = "khwan_save_v1";
-const GAME_VERSION = "1.27";
+const GAME_VERSION = "1.28";
 
 /* ---------- Boot ---------- */
 function boot(hotData) {
@@ -456,6 +457,7 @@ function paneOverview() {
   const P = S.player, d = derived(), r = P.ruler;
   const out = [];
   out.push(el("div", { class: "row between", style: "gap:8px" }, el("h2", { text: S.nation }), el("button", { class: "btn ghost sm", title: "เปลี่ยนชื่อบ้านเมืองได้ทุกเมื่อ", onclick: openRename }, "✎ เปลี่ยนชื่อ")));
+  if (typeof thrPane === "function") out.push(...thrPane("top"));
   if ((P.cwars || []).length) out.push(el("button", { class: "card", style: "display:block;width:100%;text-align:left;border-color:var(--vermilion);cursor:pointer;color:inherit", onclick: () => { UI.tab = "dip"; renderTabs(); renderPane(); } },
     el("b", { text: `อยู่ในสงคราม ${P.cwars.length} ศึก` }), el("div", { class: "small muted", text: P.cwars.map((w) => `${polName(w.enemy)} · คะแนน ${warScore(w) > 0 ? "+" : ""}${warScore(w)}`).join(" · ") + " — แตะเพื่อดูแนวรบ" })));
     out.push(statTiles(P));
@@ -1050,12 +1052,30 @@ const MAP_MODES = [["political", "การเมือง"], ["province", "ห�
 const REL_COLORS = { phi: "#6f9460", brahman: "#c8743e", buddhism: "#dcb84c", jain: "#d0a0a0", dao: "#7fa6b8", zoroaster: "#d07a5a", christian: "#9aa8d8", islam: "#5fae8f" };
 function relColor(k) { return REL_COLORS[k] || "#a07ad0"; }
 const MAP_VIEWS = { sea: { name: "อุษาคเนย์", lat0: 29, lat1: -9, lon0: 91, lon1: 131 }, asia: { name: "ทั้งเอเชียตะวันออก", lat0: 45, lat1: -9, lon0: 91, lon1: 146 }, world: { name: "ทั้งโลก", lat0: 75, lat1: -58, lon0: -180, lon1: 180 } };
+/* v1.28: map toolbar in the new style: a segmented view switch, then one button each for the colour mode and the layers */
+const MAP_MODE_INFO = { political: ["🏳️", "ใครครองที่ไหน"], province: ["🏯", "เขตปกครองของเรา"], ethnic: ["👥", "คนกลุ่มไหนอยู่ที่ไหน"],
+  religion: ["🙏", "ศาสนาที่คนนับถือมากสุด"], terrain: ["⛰️", "ภูเขา ที่ราบ ป่า ทะเล"], loyalty: ["💛", "เมืองเราภักดีแค่ไหน · เพื่อนบ้านรักเราแค่ไหน"] };
+function mapPop(kind) { const cur = document.getElementById("mapPop"); const same = cur && cur.dataset.kind === kind; if (cur) cur.remove(); const lb = document.getElementById("layersBox"); if (lb) lb.remove(); return !same; }
+function mapModePanel() {
+  if (!mapPop("mode")) return;
+  const box = el("div", { id: "mapPop", class: "mappop", role: "dialog", "aria-label": "สีแผนที่" },
+    el("div", { class: "row between", style: "margin-bottom:6px" }, el("b", { text: "ระบายสีแผนที่ตาม" }), el("button", { class: "btn ghost sm", onclick: () => box.remove() }, "ปิด")),
+    pickChips({ label: "สีแผนที่", value: UI.mapMode, onChange: (k) => { UI.mapMode = k; box.remove(); buildMapModes(); drawMap(); },
+      items: MAP_MODES.map(([k, n]) => ({ v: k, icon: (MAP_MODE_INFO[k] || ["🗺️"])[0], t: n, sub: (MAP_MODE_INFO[k] || [])[1] })) }));
+  box.dataset.kind = "mode";
+  $("#map").parentElement.append(box);
+}
 function buildMapModes() {
   const setView = (v) => { UI.view = v; if (typeof navReset === "function") { navReset(); navButtons(); } buildMapModes(); drawMap(); };
+  const mode = MAP_MODES.find(([k]) => k === UI.mapMode) || MAP_MODES[0];
   $("#mapModes").replaceChildren(
-    ...[["sea", "อุษาคเนย์"], ["asia", "เอเชีย"], ["world", "🌍 โลก"]].map(([v, n]) => el("button", { "aria-pressed": String(UI.view === v), title: "มุมมองแผนที่", class: "viewbtn", onclick: () => setView(v) }, n)),
-    ...MAP_MODES.map(([k, n]) => el("button", { "aria-pressed": String(UI.mapMode === k), onclick: () => { UI.mapMode = k; buildMapModes(); drawMap(); } }, n)),
-    el("button", { "aria-pressed": "false", title: "เลือกชั้นที่จะแสดงบนแผนที่", onclick: () => layersPanel() }, "ชั้นแผนที่ ▾"));
+    el("div", { class: "seg", role: "group", "aria-label": "มุมมองแผนที่" },
+      ...[["sea", "🌏", "อุษาคเนย์"], ["asia", "🗺️", "เอเชีย"], ["world", "🌍", "โลก"]].map(([v, ic, n]) => el("button", { "aria-pressed": String(UI.view === v), class: "viewbtn", onclick: () => setView(v) },
+        el("span", { class: "ic", "aria-hidden": "true" }, ic), el("span", { text: n })))),
+    el("button", { class: "mtool", title: "เลือกว่าจะระบายสีแผนที่ตามอะไร", onclick: () => mapModePanel() },
+      el("span", { class: "ic", "aria-hidden": "true" }, (MAP_MODE_INFO[mode[0]] || ["🎨"])[0]), el("span", { text: mode[1] }), el("span", { class: "car", "aria-hidden": "true" }, "▾")),
+    el("button", { class: "mtool", title: "เลือกชั้นที่จะแสดงบนแผนที่", onclick: () => { if (mapPop("layers")) layersPanel(); } },
+      el("span", { class: "ic", "aria-hidden": "true" }, "🧩"), el("span", { text: "ชั้น" }), el("span", { class: "car", "aria-hidden": "true" }, "▾")));
 }
 function regionFill(id) {
   const r = S.regions[id], st = REG[id], mode = UI.mapMode;

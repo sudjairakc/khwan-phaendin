@@ -171,7 +171,7 @@ async function startGreatPowerScenario(year, onProgress) {
     if (hasTech("airplane")) { const a = airforce(); a.tier = AIR_TIERS.reduce((t, x, i) => (mature(x.tech) && mature(x.need2) ? i : t), 0); a.n = Math.max(a.n, Math.min(airCap(), year >= 1930 ? 12 : 4)); }
   };
   if (P.links && typeof LINKS !== "undefined") P.links = P.links.filter((l) => LINKS[l.type] && hasTech(LINKS[l.type].tech));
-  playerRegions().forEach((r) => { for (const line in DATA.BUILD) { const B = DATA.BUILD[line]; if (B.coastal && !MAP.coastal[r.id]) continue; let lv = 0; while (lv < B.lv.length && (!B.lv[lv][1] || hasTech(B.lv[lv][1]))) lv++; r.bld[line] = lv; } r.projs = []; r.pop *= 2; r.loyalty = 75; });
+  playerRegions().forEach((r) => { for (const line in DATA.BUILD) { const B = DATA.BUILD[line]; if (!bldFits(line, r.id)) continue; let lv = 0; while (lv < B.lv.length && (!B.lv[lv][1] || hasTech(B.lv[lv][1]))) lv++; r.bld[line] = lv; } r.projs = []; r.pop *= 2; r.loyalty = 75; });
   histForces();
   Object.assign(P, { wisdom: 75, central: 70, legit: 80, stab: 80, cohesion: 75, treasury: 3000, influence: 100, tp: 20, shock: 0, weariness: 0, tributeTo: null });
   setAlloc("army", 25);

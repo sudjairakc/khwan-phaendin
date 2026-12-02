@@ -132,7 +132,7 @@ function regionDevSection(id) {
   });
   const rows = [], locked = [];
   Object.entries(DATA.BUILD).forEach(([line, B]) => {
-    if (B.coastal && !MAP.coastal[id]) return;
+    if (!bldFits(line, id)) return;
     const lv = bldLevel(r, line), n = bldNext(r, line), c = canBuild(id, line);
     const cur = lv ? B.lv[lv - 1][0] : "ยังไม่มี";
     const row = el("div", { class: "row between", style: "padding:6px 0;border-bottom:1px dashed #2c251e;align-items:flex-start" },
@@ -355,8 +355,8 @@ function townSection(p, id) {
   // buildings for the whole town
   out.push(el("h3", { text: "สิ่งก่อสร้างทั้งเมือง" }));
   const anyCoast = p.regs.some((rid) => MAP.coastal[rid]);
-  const rows = Object.entries(DATA.BUILD).filter(([, B]) => !B.coastal || anyCoast).map(([line, B]) => {
-    const lv = p.regs.filter((rid) => !B.coastal || MAP.coastal[rid]).map((rid) => bldLevel(S.regions[rid], line));
+  const rows = Object.entries(DATA.BUILD).filter(([line]) => p.regs.some((rid) => bldFits(line, rid))).map(([line, B]) => {
+    const lv = p.regs.filter((rid) => bldFits(line, rid)).map((rid) => bldLevel(S.regions[rid], line));
     const lo = Math.min(...lv), hi = Math.max(...lv);
     const pl = townPlan(p.id, line);
     const nm = pl.items.length ? pl.items[0].c.next.name : null;
