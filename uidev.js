@@ -148,31 +148,6 @@ function regionDevSection(id) {
     out.push(det);
   }
   if ((r.custom || []).length) out.push(el("div", { class: "card", style: "margin-top:8px" }, el("div", { class: "small", style: "color:var(--gold)", text: "งานพิเศษที่สร้างไว้" }), r.custom.map((c) => el("div", { class: "small", text: `${c.name}${c.desc ? " — " + c.desc : ""}` }))));
-  // Claude free-build
-  out.push(el("h3", { text: "สร้างอะไรก็ได้ (Claude ประเมิน)" }));
-  const off = aiOffNote();
-  if (off) { out.push(off); return out; }
-  const B = UIDEV.build;
-  if (B.rid !== id) { B.rid = id; B.result = null; B.stream = ""; B.busy = false; }
-  out.push(el("p", { class: "small muted", text: "บอกว่าอยากสร้างอะไรที่นี่ Claude จะประเมินว่ายุคนี้สร้างได้แค่ไหน ใช้ทรัพย์และเวลาเท่าไร แล้วค่อยทอยชะตา (สร้างพิเศษได้พื้นที่ละ 3 อย่าง)" }));
-  const ta = el("textarea", { id: "buildText", maxlength: 600, placeholder: "เช่น ขุดคลองเชื่อมแม่น้ำมูลกับโขง", oninput: (e) => { B.text = e.target.value; } });
-  ta.value = B.text;
-  const ex = ["ขุดคลองเชื่อมสองลุ่มน้ำ", "สร้างหอดูดาวใหญ่", "ตั้งโรงเรียนสอนภาษาต่างชาติ", "สร้างเขื่อนกันน้ำท่วม", "ตั้งท่าอวกาศใกล้เส้นศูนย์สูตร"];
-  out.push(ta, el("div", { class: "tags", style: "margin:6px 0" }, ex.map((t) => el("button", { class: "tag", style: "background:none;cursor:pointer", onclick: () => { B.text = t; renderPane(); } }, t))));
-  const full = customCount(r) >= 3, noSlot = !freeSlot(id);
-  out.push(el("button", { class: "btn", disabled: B.busy || !B.text.trim() || full || noSlot, onclick: () => runBuildEval(id) }, B.busy ? "Claude กำลังประเมิน…" : full ? "สร้างพิเศษครบ 3 อย่างแล้ว" : noSlot ? "ช่องก่อสร้างเต็ม รองานเสร็จก่อน" : "ให้ Claude ประเมิน"));
-  if (B.busy && B.stream) out.push(el("div", { class: "claudebox small", style: "margin-top:8px", text: B.stream }));
-  if (B.result) {
-    const pl = B.result;
-    out.push(el("div", { class: "card", style: "margin-top:8px" },
-      el("div", { class: "row between" }, el("b", { text: pl.name }), tag(`เป็นไปได้ ${pct(pl.feasibility)}%`, pl.feasibility >= 0.5 ? "good" : "warn")),
-      el("p", { class: "small", text: pl.reasoning }),
-      el("div", { class: "tags" }, tag(`ทรัพย์ ${pl.cost.treasury}`), tag(`อิทธิพล ${pl.cost.influence}`), tag(`${pl.years} ปี`), pl.anachronism ? tag(`ล้ำยุค ${pl.anachronism}`, "warn") : null),
-      el("div", { class: "small muted", style: "margin-top:4px", text: [localText(pl.local), modsText(pl.mods)].filter(Boolean).join(" · ") }),
-      el("button", { class: "btn sm", style: "margin-top:8px", disabled: P.treasury < pl.cost.treasury || P.influence < pl.cost.influence || !freeSlot(id), onclick: () => {
-        rollModal({ eyebrow: `สร้างที่${REG[id].name}`, title: pl.name, body: pl.reasoning, p: pl.feasibility, costLine: `ทรัพย์ ${pl.cost.treasury} · อิทธิพล ${pl.cost.influence} · ${pl.years} ปี`, onRoll: (roll) => { const res = applyBuildPlan(id, pl, roll); B.result = null; B.text = ""; return res; } });
-      } }, P.treasury < pl.cost.treasury ? "ทรัพย์ไม่พอ" : "เริ่มสร้าง (ทอยชะตา)")));
-  }
   return out;
 }
 function localText(l) {
@@ -391,7 +366,7 @@ function townSection(p, id) {
       pl.items.length ? el("button", { class: "btn sm", disabled: P.treasury < pl.items[0].c.next.cost, onclick: () => { const r = startTownBuild(p.id, line); queueToast(r.msg || r.why); flushToasts(); renderAll(); } }, "สร้างทั้งเมือง") : el("span"));
   });
   out.push(el("div", { class: "list" }, rows));
-  out.push(el("p", { class: "small muted", text: "สร้างทั้งเมือง = ยกระดับทุกพื้นที่ในเมืองที่สร้างได้ เริ่มจากที่ระดับต่ำสุด เท่าที่ทรัพย์พอ · งานเฉพาะจุด (ขุดคลอง สร้างพิเศษด้วย Claude ยกเลิกงาน) ให้กด 'แยกรายพื้นที่'" }));
+  out.push(el("p", { class: "small muted", text: "สร้างทั้งเมือง = ยกระดับทุกพื้นที่ในเมืองที่สร้างได้ เริ่มจากที่ระดับต่ำสุด เท่าที่ทรัพย์พอ · งานเฉพาะจุด (ขุดคลอง ยกเลิกงาน) ให้กด 'แยกรายพื้นที่'" }));
   return out;
 }
 
@@ -514,6 +489,7 @@ function paneAuto() {
   const busy = running.reduce((a, p) => a + autoProjOf(p).length, 0);
   const polOn = P.autoPol ? Object.values(P.autoPol.on || {}).filter(Boolean).length : 0;
   const out = [el("h2", { text: "ระบบอัตโนมัติ" })];
+  if (typeof autoEvCard === "function") out.push(autoEvCard());
   // summary
   const cap = Math.max(60, gross * 8), fund = Math.round(P.autoFund || 0);
   const resSel = el("select", { "aria-label": "เงินสำรอง", style: "width:auto", onchange: (e) => { P.autoResYears = +e.target.value; renderAll(); } },

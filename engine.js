@@ -131,10 +131,11 @@ function newGame(opts) {
     S.polities["t_" + g.id] = { id: "t_" + g.id, name: g.tribe, type: "tribe", color: polityColor(i), aggr: 0.06 + rng() * 0.12, rel: 0, tributeTo: null, alive: true, milMult: 1, faith: "phi", home: g.id };
   });
   S.polities.P = { id: "P", name: S.nation, type: "player", color: "#d4a94e", alive: true, tributeTo: null };
-  S.regions.sakon.owner = "P";
-  S.polities.t_sakon.alive = false;
+  const cap = opts.capital && S.regions[opts.capital] ? opts.capital : "sakon"; // v1.25: birthplace can be any town in the land
+  S.regions[cap].owner = "P";
+  S.polities["t_" + cap].alive = false;
   S.player = {
-    capital: "sakon",
+    capital: cap,
     legit: 55, stab: 62, central: 6, wisdom: 4, cohesion: 72, shock: 0, trade: 6,
     knowledge: 0, treasury: 25, influence: 30, tp: 3,
     alloc: { food: 50, army: 15, learn: 10, ritual: 20, build: 5 },
@@ -154,13 +155,15 @@ function newGame(opts) {
   };
   S.player.ruler = makeRuler(null, "attuned");
   // initial relations with other polities: based on cultural similarity
-  const capEth = S.regions.sakon.eth;
+  const capEth = S.regions[cap].eth;
   for (const id in S.polities) {
     const p = S.polities[id]; if (id === "P" || !p.alive) continue;
     const r = S.regions[p.home];
     p.rel = Math.round(ethSim(capEth, r.eth) * 25 + (DATA.THAI_LAND.includes(p.home) ? 5 : -10));
   }
-  log(`ศักราช ${fmtYear(S.year)} ${S.nation} ตั้งขึ้นที่แอ่งสกลนคร ชาวบ้านเชียงเลือก${rulerName(S.player.ruler)}เป็นผู้นำ`, "history");
+  log(`ศักราช ${fmtYear(S.year)} ${S.nation} ตั้งขึ้นที่${REG[cap].name} ${REG[cap].tribe}เลือก${rulerName(S.player.ruler)}เป็นผู้นำ`, "history");
+  S.player.birth = cap;
+  modHook("newGame", opts);
   recordHistory();
   return S;
 }

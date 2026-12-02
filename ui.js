@@ -49,7 +49,7 @@ function resetGameUI() {
   if (typeof UIDEV !== "undefined") { UIDEV.build = { rid: null, text: "", result: null, busy: false, stream: "" }; UIDEV.canalTo = {}; UIDEV.provSel = {}; UIDEV.provDraft = { regs: [], type: "changwat", name: "" }; UIDEV.capPick = null; }
 }
 const SAVE_KEY = "khwan_save_v1";
-const GAME_VERSION = "1.24";
+const GAME_VERSION = "1.25";
 
 /* ---------- Boot ---------- */
 function boot(hotData) {
@@ -152,9 +152,43 @@ function processQueue() {
       let msg = ""; if (ch) { try { msg = ch.act(e.params); } catch (err) { console.error(e.def, err); } if (e.def === "new_ruler") queueToast(`${rulerName(S.player.ruler)} ขึ้นเป็นผู้นำ`); else if (msg) queueToast(`${def.title(e.params)}: ${msg}`); }
       continue;
     }
+    if (autoEvMode() === 2 && !NO_AUTO_EV.includes(e.def)) { // v1.25: the Khwan decides without stopping the game
+      S.queue.shift(); autoEvDecide(e, def); continue;
+    }
     openEvent(e); return true;
   }
   return false;
+}
+/* v1.25: let the game answer events by itself. 0 = ask the player, 1 = count down then choose, 2 = choose at once */
+const NO_AUTO_EV = ["gameover", "final_end", "ending", "claude"];
+const AUTO_EV_SEC = 10;
+const AUTO_EV_MODES = [[0, "ถามฉันทุกครั้ง"], [1, `รอ ${AUTO_EV_SEC} วินาทีแล้วเลือกให้`], [2, "เลือกให้ทันที ไม่หยุดเกม"]];
+function autoEvMode() { return (S && S.settings && S.settings.autoEv) || 0; }
+function setAutoEv(v) { S.settings.autoEv = +v || 0; log(`ตั้งการตัดสินใจเหตุการณ์: ${AUTO_EV_MODES[S.settings.autoEv][1]}`, "info"); }
+/* pick the sensible answer: a fight with good odds, else the first safe option (the order the game lists as default) */
+function evAutoPick(choices) {
+  const ok = choices.filter((c) => !c.disabled); if (!ok.length) return null;
+  const list = ok.filter((c) => !/ดูรายงาน|ดูสรุป/.test(c.label)); const L = list.length ? list : ok;
+  const odds = (c) => { const m = /โอกาส[^\d%]{0,14}(\d+)%/.exec(c.hint || ""); return m ? +m[1] : null; };
+  let best = null, bo = -1;
+  for (const c of L) { const o = odds(c); if (o !== null && o >= 55 && o > bo) { best = c; bo = o; } }
+  if (best) return best;
+  return L.find((c) => odds(c) === null) || L[0];
+}
+function autoEvDecide(e, def) {
+  const title = def.title(e.params), ch = evAutoPick(def.choices(e.params)); if (!ch) return;
+  let msg = ""; try { msg = ch.act(e.params) || ""; } catch (err) { console.error(e.def, err); }
+  log(`ขวัญเลือกเอง · ${title}: ${ch.label}${msg ? ` (${msg})` : ""}`, "info");
+  queueToast(`${title}: ${ch.label}`);
+}
+function autoEvSelect(onChange) {
+  return el("select", { "aria-label": "การตัดสินใจเหตุการณ์", style: "width:auto", onchange: (ev) => { setAutoEv(ev.target.value); if (onChange) onChange(+ev.target.value); } },
+    AUTO_EV_MODES.map(([v, n]) => el("option", { value: v, selected: autoEvMode() === v || null }, n)));
+}
+function autoEvCard() {
+  return el("div", { class: "card", style: autoEvMode() ? "border-color:var(--jade)" : "" },
+    el("div", { class: "row between", style: "gap:8px;flex-wrap:wrap" }, el("b", { text: "ตัดสินใจเหตุการณ์" }), autoEvSelect(() => renderPane())),
+    el("div", { class: "small muted", text: "เปิดไว้ถ้าอยากปล่อยเกมเดินเอง: ขวัญจะเลือกศึกที่โอกาสชนะ 55% ขึ้นไป ไม่อย่างนั้นเลือกทางที่ปลอดภัยกว่า ทุกการเลือกบันทึกในพงศาวดาร เหตุการณ์จบเกมจะยังถามเสมอ" }));
 }
 function openEvent(e) {
   const def = EV[e.def];
@@ -163,14 +197,34 @@ function openEvent(e) {
     el("div", { class: "eyebrow", text: `${EYEBROW[e.def] || "เหตุการณ์"} · ${fmtYear(S.year)}` }),
     el("h2", { text: def.title(e.params) }),
     el("div", { class: "body", text: def.body(e.params) }),
-    el("div", { class: "choices" }, choices.map((c) => el("button", { class: "choice", disabled: !!c.disabled, onclick: () => {
-      S.queue.shift(); closeModal();
-      let msg = ""; try { msg = c.act(e.params) || ""; } catch (err) { console.error(err); }
-      if (msg) queueToast(msg);
-      flushToasts(); renderAll();
-      if (processQueue()) return;
-    } }, el("span", { text: c.label }), c.hint ? el("span", { class: "h", text: c.hint }) : null))),
+    el("div", { class: "choices" }, choices.map((c) => { const b = el("button", { class: "choice", disabled: !!c.disabled, onclick: () => choose(c) }, el("span", { text: c.label }), c.hint ? el("span", { class: "h", text: c.hint }) : null); c._btn = b; return b; })),
   );
+  let done = false, timer = null;
+  function choose(c, auto) {
+    if (done) return; done = true; if (timer) clearInterval(timer);
+    S.queue.shift(); closeModal();
+    let msg = ""; try { msg = c.act(e.params) || ""; } catch (err) { console.error(err); }
+    if (auto) log(`ขวัญเลือกเอง · ${def.title(e.params)}: ${c.label}${msg ? ` (${msg})` : ""}`, "info");
+    if (msg) queueToast(msg);
+    flushToasts(); renderAll();
+    if (processQueue()) return;
+  }
+  const canAuto = !NO_AUTO_EV.includes(e.def);
+  const autoLine = el("div", { class: "autoev small" });
+  function countdown() {
+    if (timer) clearInterval(timer); timer = null;
+    const pickC = evAutoPick(choices);
+    box.querySelectorAll(".choice.suggest").forEach((x) => x.classList.remove("suggest"));
+    if (!canAuto || !pickC || !autoEvMode()) { autoLine.replaceChildren(el("span", { class: "muted", text: "ให้ขวัญเลือกเอง:" }), autoEvSelect((v) => { if (v) countdown(); })); return; }
+    pickC._btn.classList.add("suggest");
+    let left = AUTO_EV_SEC;
+    const txt = el("span", {});
+    const draw = () => { txt.textContent = `ขวัญจะเลือก "${pickC.label}" ใน ${left} วินาที`; };
+    draw();
+    autoLine.replaceChildren(txt, el("button", { class: "btn ghost sm", onclick: () => { clearInterval(timer); timer = null; pickC._btn.classList.remove("suggest"); autoLine.replaceChildren(el("span", { class: "muted", text: "หยุดนับแล้ว เลือกเองได้เลย" })); } }, "รอก่อน"));
+    timer = setInterval(() => { if (!document.body.contains(box)) { clearInterval(timer); return; } left--; if (left <= 0) choose(pickC, true); else draw(); }, 1000);
+  }
+  if (canAuto) { box.append(autoLine); countdown(); }
   openModal(box, "event");
   sfx(e.def === "gameover" ? "bad" : "event");
   // a double click or held Enter must not pick an option of an event the player has not read yet
@@ -249,7 +303,7 @@ function resultModal(title, p, ok, text) {
 /* ---------- Top bar ---------- */
 function renderTop() {
   if (!S) return;
-  $("#nationName").textContent = T(S.nation);
+  const nn = $("#nationName"); nn.textContent = T(S.nation); nn.title = "แตะเพื่อเปลี่ยนชื่อบ้านเมือง"; nn.onclick = () => { if (!UI.modal) openRename(); };
   const yb = $("#yearBox");
   yb.replaceChildren(T(fmtYear(S.year)), el("small", { text: `${fmtBE(S.year)} · ${eraOf(S.year).name}` }));
   const P = S.player, d = derived();
@@ -264,7 +318,7 @@ function renderTop() {
 }
 
 /* ---------- Tabs & panes ---------- */
-const TABS = [["overview", "ภาพรวม"], ["region", "พื้นที่"], ["prov", "หัวเมือง"], ["gov", "การปกครอง"], ["auto", "อัตโนมัติ"], ["eco", "เศรษฐกิจ"], ["dip", "การทูต"], ["world", "โพ้นทะเล"], ["religion", "ศาสนา"], ["tech", "วิทยาการ"], ["quests", "เควส"], ["future", "ร้านอนาคต"], ["council", "สภาขวัญ"], ["chronicle", "พงศาวดาร"], ["research", "วิจัย"], ["guide", "คู่มือ"]];
+const TABS = [["overview", "ภาพรวม"], ["region", "พื้นที่"], ["prov", "หัวเมือง"], ["gov", "การปกครอง"], ["auto", "อัตโนมัติ"], ["eco", "เศรษฐกิจ"], ["dip", "การทูต"], ["world", "โพ้นทะเล"], ["religion", "ศาสนา"], ["tech", "วิทยาการ"], ["quests", "เควส"], ["future", "ร้านอนาคต"], ["chronicle", "พงศาวดาร"], ["research", "วิจัย"], ["guide", "คู่มือ"]];
 function buildTabs() {
   $("#tabs").replaceChildren(...TABS.map(([id, name]) => el("button", { role: "tab", id: "tab-" + id, "aria-selected": String(UI.tab === id), onclick: () => { UI.tab = id; renderTabs(); renderPane(); } }, name)));
 }
@@ -298,7 +352,7 @@ const STAT_LABELS = [["legit", "ชอบธรรม"], ["stab", "เสถี�
 function paneOverview() {
   const P = S.player, d = derived(), r = P.ruler;
   const out = [];
-  out.push(el("h2", { text: S.nation }));
+  out.push(el("div", { class: "row between", style: "gap:8px" }, el("h2", { text: S.nation }), el("button", { class: "btn ghost sm", title: "เปลี่ยนชื่อบ้านเมืองได้ทุกเมื่อ", onclick: openRename }, "✎ เปลี่ยนชื่อ")));
   if ((P.cwars || []).length) out.push(el("button", { class: "card", style: "display:block;width:100%;text-align:left;border-color:var(--vermilion);cursor:pointer;color:inherit", onclick: () => { UI.tab = "dip"; renderTabs(); renderPane(); } },
     el("b", { text: `อยู่ในสงคราม ${P.cwars.length} ศึก` }), el("div", { class: "small muted", text: P.cwars.map((w) => `${polName(w.enemy)} · คะแนน ${warScore(w) > 0 ? "+" : ""}${warScore(w)}`).join(" · ") + " — แตะเพื่อดูแนวรบ" })));
   out.push(el("div", { class: "card" },
@@ -690,6 +744,7 @@ function paneResearch() {
     el("div", { class: "row between", style: "margin-top:6px" }, el("label", { for: "uiScaleSel", text: "ขนาดตัวอักษรและปุ่ม" }), el("select", { id: "uiScaleSel", style: "width:auto", onchange: (e) => { applyUiScale(parseFloat(e.target.value)); } }, UI_SCALES.map(([v, n]) => el("option", { value: v, selected: Math.abs(uiScale() - v) < 0.01 || null }, n)))),
     el("div", { class: "row between", style: "margin-top:6px" }, el("label", { for: "diffSel", text: "ระดับความยาก" }), el("select", { id: "diffSel", style: "width:auto", onchange: (e) => { S.difficulty = e.target.value; log(`เปลี่ยนระดับความยากเป็น${DIFFICULTY[S.difficulty].name}`, "info"); renderPane(); } }, Object.entries(DIFFICULTY).map(([k, v]) => el("option", { value: k, selected: (S.difficulty || "normal") === k || null }, v.name)))),
     el("button", { class: "btn ghost sm", style: "margin-top:6px", onclick: startTutorial }, "ดูบทสอนเล่นอีกครั้ง"),
+    el("div", { class: "row between", style: "margin-top:6px;gap:8px;flex-wrap:wrap" }, el("span", { text: "ตัดสินใจเหตุการณ์" }), autoEvSelect()),
     el("label", { class: "row", style: "margin-top:6px" }, el("input", { type: "checkbox", checked: S.settings.pauseMinor, onchange: (e) => { S.settings.pauseMinor = e.target.checked; } }), "หยุดเกมทุกเหตุการณ์ (รวมเหตุการณ์เล็ก)"),
     el("div", { class: "row", style: "flex-wrap:wrap;gap:6px;margin-top:10px" },
       el("button", { class: "btn sm", onclick: () => exportFile(`khwan-${S.seed}-${S.year}.json`, JSON.stringify({ game: "ขวัญแผ่นดิน", version: "0.1", seed: S.seed, year: S.year, nation: S.nation, history: S.history, divergences: S.divergences, log: S.log, final: { gov: S.player.gov, religion: S.player.religion, techs: S.player.techs, techYear: S.player.techYear, future: S.player.future, quests: S.player.quests } }, null, 1)) }, "ส่งออกข้อมูลวิจัย (JSON)"),
@@ -871,7 +926,7 @@ function openReport(snap) {
     const gen = UI.gen;
     try { const f = await aiForecast(({ text }) => { fc.textContent = text; }); if (UI.gen === gen) UI.forecast = f; fc.textContent = f; } catch (e) { fc.textContent = aiErrorText(e); }
     UI.foreBusy = false; btn.disabled = false; btn.textContent = "คาดการณ์ใหม่";
-  } }, UI.forecast ? "คาดการณ์ใหม่" : "ให้ Claude คาดการณ์ถึงปี 2100") : el("p", { class: "small muted", text: "การคาดการณ์ถึงปี 2100 ต้องเปิดเกมใน Claude" });
+  } }, UI.forecast ? "คาดการณ์ใหม่" : "ให้ Claude คาดการณ์ถึงปี 2100") : null;
   const box = el("div", { class: "modal", style: "width:min(720px,100%)" },
     el("div", { class: "eyebrow", text: `รายงาน · ${fmtYear(R.year)}${snap && snap.rows ? ` · บันทึกไว้ตอน${snap.title || "จบบท"}` : ""}` }),
     el("h2", { text: `${R.nation} เทียบกับประวัติศาสตร์จริง` }),
@@ -1143,17 +1198,16 @@ function loadSlot(n) {
 
 /* ---------- Tutorial ---------- */
 const TUTORIAL = [
-  { title: "ยินดีต้อนรับสู่ขวัญแผ่นดิน", text: "คุณคือขวัญของแผ่นดิน วิญญาณที่อยู่เหนือผู้ปกครองทุกรุ่น ชี้นำได้แต่สั่งไม่ได้ทั้งหมด เริ่มจากหมู่บ้านบ้านเชียง 2,000 ปีก่อน ค.ศ. แล้วพาบ้านเมืองไปถึง ค.ศ. 2100" },
+  { title: "ยินดีต้อนรับสู่ขวัญแผ่นดิน", text: "คุณคือขวัญของแผ่นดิน วิญญาณที่อยู่เหนือผู้ปกครองทุกรุ่น ชี้นำได้แต่สั่งไม่ได้ทั้งหมด เริ่มจากชุมชนเล็กๆ ในเมืองเกิดที่คุณเลือก 2,000 ปีก่อน ค.ศ. แล้วพาบ้านเมืองไปถึง ค.ศ. 2100" },
   { sel: ".clock", title: "เวลา", text: "เกมเดินเองแบบเวลาจริง กดหยุดหรือ Space เพื่อหยุดคิด ปุ่ม 1–3 เปลี่ยนความเร็ว เกมจะหยุดเองทุกครั้งที่มีเหตุการณ์ให้ตัดสินใจ" },
   { sel: "#chips", title: "ทรัพยากรหลัก", text: "อิทธิพลขวัญใช้เข้าฝันผู้ปกครอง สยบรัฐประหาร และปฏิรูป · แต้มกาลเวลาได้จากเควส ใช้ซื้อของจากอนาคต · ทรัพย์ใช้สร้างและทำศึก" },
   { sel: ".mapwrap", title: "แผนที่", text: "แตะพื้นที่เพื่อดูผู้คน ทรัพยากร และสิ่งที่ทำได้ ปุ่มด้านบนเปลี่ยนโหมดสี (การเมือง หัวเมือง ชาติพันธุ์ ศาสนา) และซูมดูทั้งเอเชีย" },
   { sel: "#tab-overview", tab: "overview", title: "ภาพรวม", text: "ดูผู้ปกครองและค่าต่างๆ ของบ้านเมือง จัดสรรผลผลิตระหว่างอาหาร ทหาร การเรียนรู้ พิธีกรรม และการสร้าง ยิ่งลงการเรียนรู้ ผู้คนยิ่งมีปัญญา เหตุร้ายและรัฐประหารยิ่งน้อย" },
-  { sel: "#tab-region", tab: "region", title: "พื้นที่", text: "เลือกพื้นที่แล้วผูกไมตรี ชวนรวมเผ่า เรียกบรรณาการ หรือยกทัพ ถ้าเป็นพื้นที่ของเรา สร้างสิ่งก่อสร้าง ขุดคลอง หรือให้ Claude ประเมินสิ่งที่อยากสร้างได้" },
+  { sel: "#tab-region", tab: "region", title: "พื้นที่", text: "เลือกพื้นที่แล้วผูกไมตรี ชวนรวมเผ่า เรียกบรรณาการ หรือยกทัพ ถ้าเป็นพื้นที่ของเรา สร้างสิ่งก่อสร้างหรือขุดคลองได้" },
   { sel: "#tab-prov", tab: "prov", title: "หัวเมือง", text: "ย้ายเมืองหลวง รวมหรือแยกเขต ตั้งเป็นเมือง มณฑล จังหวัด หรือรัฐ และเลือกนโยบายต่อคนต่างวัฒนธรรม" },
   { sel: "#tab-gov", tab: "gov", title: "การปกครองและศาสนา", text: "เปลี่ยนระบอบได้ทุกแบบในโลก ตั้งแต่สภาผู้อาวุโสถึงประชาธิปไตย และรับหรือสร้างศาสนาใหม่ ทุกครั้งต้องทอยชะตาว่าผู้คนจะยอมรับไหม" },
   { sel: "#tab-tech", tab: "tech", title: "วิทยาการ 15 ด้าน", text: "กด 'เข้าคิว' ที่วิทยาการไกลๆ เช่น จรวด เกมจะใส่ขั้นที่ต้องมีก่อนให้เอง ล้ำหน้าโลกได้แต่แพงขึ้นแบบทวีคูณ" },
   { sel: "#tab-quests", tab: "quests", title: "เควสและร้านอนาคต", text: "ทำเควสเพื่อได้แต้มกาลเวลา แล้วแลกคน ความรู้ และพิมพ์เขียวจากอนาคตในร้านอนาคต" },
-  { sel: "#tab-council", tab: "council", title: "สภาขวัญ (Claude)", text: "พิมพ์ข้อเสนออะไรก็ได้ให้ Claude ประเมินว่าเป็นไปได้แค่ไหน ขอเหตุการณ์ชะตาลิขิต หรือถามที่ปรึกษา ใช้ได้เมื่อเปิดเกมใน claude.ai" },
   { sel: "#tab-research", tab: "research", title: "วิจัยและบันทึก", text: "ดูกราฟ จุดที่แยกจากประวัติศาสตร์จริง บันทึกเกม 3 ช่อง คลังรายงานตอนจบแต่ละบท และส่งออกข้อมูลไปวิเคราะห์ต่อ" },
   { title: "เริ่มได้เลย", text: "เกมแบ่งเป็นบทตามยุค จบแต่ละบทจะมีรายงานเทียบกับประวัติศาสตร์จริง ทุกตัวเลขเป็นสมมติฐานของเกม ลองตั้งคำถาม 'ถ้า…' แล้วเล่นเพื่อหาคำตอบ" },
 ];
@@ -1179,6 +1233,27 @@ function showTut() {
 }
 function tutorialDone() { try { return !!localStorage.getItem("khwan_tut_done"); } catch (e) { return true; } }
 
+/* ---------- Rename the realm (v1.25: any time, free; old names go to the chronicle) ---------- */
+function renameNation(nm) {
+  nm = String(nm || "").trim().slice(0, 30); if (!nm || nm === S.nation) return false;
+  const old = S.nation; S.nation = nm; if (S.polities.P) S.polities.P.name = nm;
+  if (!Array.isArray(S.nameHist)) S.nameHist = []; S.nameHist.push({ y: S.year, from: old, to: nm });
+  log(`${old} เปลี่ยนชื่อเป็น ${nm}`, "gov"); return true;
+}
+function openRename() {
+  if (!S || UI.modal) return;
+  const save = () => { if (renameNation(inp.value)) { closeModal(); queueToast(`เปลี่ยนชื่อเป็น ${S.nation}`); flushToasts(); renderAll(); autosave(); } else closeModal(); };
+  const inp = el("input", { type: "text", id: "renameIn", value: S.nation, maxlength: 30, onkeydown: (ev) => { if (ev.key === "Enter") save(); if (ev.key === "Escape") closeModal(); } });
+  const past = (S.nameHist || []).slice(-4).map((h) => `${fmtYear(h.y)}: ${h.from} → ${h.to}`).join(" · ");
+  openModal(el("div", { class: "modal", role: "dialog", "aria-modal": "true", style: "width:min(420px,100%)" },
+    el("div", { class: "eyebrow", text: `เปลี่ยนชื่อบ้านเมือง · ${fmtYear(S.year)}` }),
+    el("label", { class: "small muted", for: "renameIn", text: "ชื่อใหม่ (เปลี่ยนได้ทุกเมื่อ ไม่มีค่าใช้จ่าย ชื่อเดิมบันทึกในพงศาวดาร)" }), inp,
+    past ? el("p", { class: "small muted", style: "margin-top:6px", text: `ชื่อเดิม: ${past}` }) : null,
+    el("div", { class: "row", style: "justify-content:flex-end;gap:8px;margin-top:12px" },
+      el("button", { class: "btn ghost", onclick: closeModal }, "ยกเลิก"), el("button", { class: "btn", onclick: save }, "บันทึก"))), "rename");
+  setTimeout(() => { inp.focus(); inp.select(); }, 0);
+}
+
 /* ---------- Start screen ---------- */
 function loadSaved() { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } }
 function autosave() {
@@ -1194,13 +1269,33 @@ function showStart() {
   const seedIn = el("input", { type: "number", id: "seedIn", value: String(Math.floor(Math.random() * 1e6)) });
   const diffIn = el("select", { id: "diffIn" }, Object.entries(DIFFICULTY).map(([k, v]) => el("option", { value: k, selected: k === "normal" || null }, `${v.name} · ${v.desc}`)));
   const slotBtns = [1, 2, 3].map((n) => { const si = slotInfo(n); return si ? el("button", { class: "btn ghost sm", onclick: () => loadSlot(n) }, `ช่อง ${n}: ${si.nation} · ${fmtYear(si.year)}`) : null; }).filter(Boolean);
-  const tribes = DATA.THAI_LAND.map((id) => { const g = REG[id]; return el("div", {}, el("b", { text: g.tribe }), el("span", { class: "muted", text: `${g.name} · ${Object.keys(g.eth).map((e) => DATA.ETH[e].name).join(", ")}` })); });
+  // v1.25: birthplace + route
+  const hasOrg = typeof ORG_BIRTH !== "undefined";
+  let pickReg = "sakon", pickRoute = hasOrg ? orgRoutesAt("sakon")[0].id : null;
+  const eyebrow = el("div", { class: "eyebrow", text: "2,000 ปีก่อน ค.ศ. · แอ่งสกลนคร" });
+  const routeBox = el("div", { class: "routes" });
+  const regSel = hasOrg ? el("select", { id: "birthIn", onchange: (e) => { pickReg = e.target.value; pickRoute = orgRoutesAt(pickReg)[0].id; drawRoutes(); } },
+    ORG_BIRTH.map((id) => el("option", { value: id, selected: id === "sakon" || null }, `${REG[id].name} · ${orgRoutesAt(id).map((r) => r.name).join(" / ")}`))) : null;
+  function drawRoutes() {
+    if (!hasOrg) return;
+    regSel.value = pickReg; eyebrow.textContent = `2,000 ปีก่อน ค.ศ. · ${REG[pickReg].name}`;
+    const g = REG[pickReg], who = `${g.tribe} · ${Object.keys(g.eth).map((e) => DATA.ETH[e].name).join(", ")} · ประชากร ${fmtPop(g.pop * 1000)}`;
+    routeBox.replaceChildren(...orgRoutesAt(pickReg).map((rt) => el("button", { type: "button", class: "card route" + (rt.id === pickRoute ? " on" : ""), "aria-pressed": String(rt.id === pickRoute), onclick: () => { pickRoute = rt.id; drawRoutes(); } },
+      el("div", { class: "row between" }, el("b", { text: rt.name }), tag(rt.tier, rt.id === "frontier" ? "" : "gold")),
+      el("div", { class: "small muted", text: who }),
+      el("div", { class: "small", style: "margin-top:2px", text: rt.note }),
+      el("div", { class: "small", style: "color:var(--jade);margin-top:2px", text: `${rt.bonusText} · หลักไมล์ ${rt.ms.length} ข้อ รวม ${rt.ms.reduce((a, m) => a + orgMsPts(rt, m), 0)} คะแนน` }))));
+  }
+  drawRoutes();
   const box = el("div", { class: "modal start", role: "dialog", "aria-modal": "true" },
-    el("div", { class: "eyebrow", text: "2,000 ปีก่อน ค.ศ. · แอ่งสกลนคร" }),
+    eyebrow,
     el("h1", { text: "ขวัญแผ่นดิน" }),
-    el("p", { class: "lede", text: "คุณคือขวัญของแผ่นดิน วิญญาณที่อยู่เหนือผู้ปกครองทุกรุ่น ชี้นำได้แต่สั่งได้ไม่หมด เริ่มจากชาวบ้านเชียงกลุ่มเล็กๆ รวมชนเผ่าในแผ่นดิน เลือกระบบปกครองและศาสนาจากทั่วโลก แล้วทอยชะตาว่าผู้คนที่นับถือผีจะรับได้หรือไม่ ยิ่งผู้คนมีปัญญา บ้านเมืองยิ่งพ้นภัย" }),
+    el("p", { class: "lede", text: "คุณคือขวัญของแผ่นดิน วิญญาณที่อยู่เหนือผู้ปกครองทุกรุ่น ชี้นำได้แต่สั่งได้ไม่หมด เริ่มจากชุมชนเล็กๆ ในเมืองเกิดที่คุณเลือก รวมชนเผ่าในแผ่นดิน เลือกระบบปกครองและศาสนาจากทั่วโลก แล้วทอยชะตาว่าผู้คนที่นับถือผีจะรับได้หรือไม่ ยิ่งผู้คนมีปัญญา บ้านเมืองยิ่งพ้นภัย" }),
     el("p", { class: "small muted", text: `ในแผ่นดินไทยตอนนี้มีผู้คน ${DATA.THAI_LAND.length} กลุ่ม (ชื่อเผ่าส่วนใหญ่เป็นชื่อสมมติที่ตั้งตามแหล่งโบราณคดีหรือภูมิภาค ส่วนชนชาติพันธุ์ตรงตามหลักฐานเท่าที่มี) ยังไม่มีคนไท ภาษาตระกูลไท-กะไดยังอยู่แถบกวางสี` }),
-    el("div", { class: "tribes" }, tribes),
+    hasOrg ? el("div", { style: "margin-top:12px" },
+      el("div", { class: "row between", style: "gap:8px" }, el("label", { class: "small muted", for: "birthIn", text: "เมืองเกิด (หัวเมืองสำคัญมีรูทตามประวัติศาสตร์ ได้โบนัสและหลักไมล์ทำคะแนน)" }),
+        el("button", { class: "btn ghost sm", type: "button", onclick: () => { pickReg = ORG_BIRTH[Math.floor(Math.random() * ORG_BIRTH.length)]; const l = orgRoutesAt(pickReg); pickRoute = l[Math.floor(Math.random() * l.length)].id; drawRoutes(); } }, "🎲 สุ่ม")),
+      regSel, routeBox) : null,
     el("div", { class: "grid2", style: "margin-top:14px" },
       el("div", {}, el("label", { class: "small muted", for: "nationIn", text: "ชื่อบ้านเมือง" }), nameIn),
       el("div", {}, el("label", { class: "small muted", for: "seedIn", text: "เลขสุ่มตั้งต้น (ใช้ซ้ำเพื่อทดลองเทียบ)" }), seedIn)),
@@ -1210,8 +1305,8 @@ function showStart() {
     el("div", { class: "row", style: "justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap" },
       savedInfo ? el("button", { class: "btn ghost", onclick: () => { try { deserialize(saved); resetGameUI(); closeModal(); setSpeed(0); renderAll(); } catch (e) { queueToast("โหลดเกมเดิมไม่ได้"); flushToasts(); } } }, `เล่นต่อ: ${savedInfo}`) : null,
       el("button", { class: "btn", onclick: () => {
-        newGame({ seed: (+seedIn.value || 1) >>> 0, nation: nameIn.value.trim() || "เมืองหนองหาน", difficulty: diffIn.value });
-        resetGameUI(); UI.selected = "sakon"; UI.tab = "overview";
+        newGame({ seed: (+seedIn.value || 1) >>> 0, nation: nameIn.value.trim() || "เมืองหนองหาน", difficulty: diffIn.value, capital: pickReg, route: pickRoute });
+        resetGameUI(); UI.selected = S.player.capital; UI.tab = "overview";
         closeModal(); autosave(); renderAll();
         if (!tutorialDone()) startTutorial(); else setSpeed(1);
       } }, "เริ่มต้นแผ่นดิน")),

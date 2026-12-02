@@ -538,7 +538,7 @@ const EV = {
     body: () => {
       const lead = DATA.DOMAINS.filter((d) => domainStatus(d.id).ahead > 0).map((d) => d.short);
       const behind = DATA.DOMAINS.filter((d) => domainStatus(d.id).behind > 0).map((d) => d.short);
-      return `${S.nation} เดินทางจากบ้านเชียงมาถึงปี ${DATA.END_FINAL} ประชากร ${fmtPop(derived().pop)} คน มีวิทยาการ ${S.player.techs.length} อย่าง${lead.length ? ` ล้ำหน้าโลกด้าน${lead.join(" ")}` : ""}${behind.length ? ` ยังตามหลังด้าน${behind.join(" ")}` : ""}`;
+      return `${S.nation} เดินทางจาก${S.player.birth && REG[S.player.birth] ? REG[S.player.birth].name : "บ้านเชียง"}มาถึงปี ${DATA.END_FINAL} ประชากร ${fmtPop(derived().pop)} คน มีวิทยาการ ${S.player.techs.length} อย่าง${lead.length ? ` ล้ำหน้าโลกด้าน${lead.join(" ")}` : ""}${behind.length ? ` ยังตามหลังด้าน${behind.join(" ")}` : ""}`;
     },
     choices: () => [
       { label: "ดูรายงาน", hint: "", act: () => { UI_HOOKS.openReport && UI_HOOKS.openReport(); return "เปิดรายงาน"; } },

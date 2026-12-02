@@ -46,7 +46,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .brand h1 { font-family: var(--f-display); color: var(--gold); font-size: 26px; margin: 0; line-height: 1.1; letter-spacing: .5px; }
-.brand .nation { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand .nation { cursor: pointer; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .clock { display: flex; align-items: center; gap: 12px; }
 .year { font-family: var(--f-head); font-size: 20px; font-weight: 600; white-space: nowrap; }
 .year small { display: block; font-family: var(--f-body); font-size: 11px; color: var(--muted); font-weight: 400; }
@@ -306,6 +306,11 @@ select { min-height: 34px; }
   .legend { display: none; }
   .overlay .modal { max-height: 96dvh; }
 }
+.routes { display: grid; gap: 6px; margin-top: 6px; }
+.routes .card.route { text-align: left; cursor: pointer; color: inherit; width: 100%; font: inherit; margin: 0; }
+.routes .card.route.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.autoev { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #3a3128; }
+.choice.suggest { border-color: var(--jade); box-shadow: inset 0 0 0 1px var(--jade); }
 </style>
 </head>
 <body>
@@ -365,6 +370,7 @@ select { min-height: 34px; }
 <script src="mod_auto.js" charset="utf-8"></script>
 <script src="mod_world.js" charset="utf-8"></script>
 <script src="mod_chaos.js" charset="utf-8"></script>
+<script src="mod_origin.js" charset="utf-8"></script>
 <script src="ai.js" charset="utf-8"></script>
 <script src="uidev.js" charset="utf-8"></script>
 <script src="uieco.js" charset="utf-8"></script>
