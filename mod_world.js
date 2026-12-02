@@ -191,7 +191,8 @@ for (const k in WLD_OWN) {
 const WLD_NUKE = { usa: 1945, ussr: 1949, russia: 1949, britain: 1952, france: 1960, china_c: 1964, india_m: 1974, pakistan: 1998 };
 const WLD_TAX = [{ n: "ต่ำ", m: 0.7, l: 8 }, { n: "ปกติ", m: 1, l: 0 }, { n: "สูง", m: 1.35, l: -14 }];
 const WLD_SEA_TECH = { m: "monsoon", j: "junk", o: "oceannav" };
-const WLD_UI = { sel: null, all: false };
+const WLD_UI = { sel: null, all: false, cont: "all", jump: false };
+const WLD_CONT_ICON = { sas: "🛕", cas: "🐎", mde: "🕌", rus: "❄️", eur: "🏰", afr: "🦁", nam: "🦅", sam: "🌎", oce: "🦘" };
 
 /* ---------- state ---------- */
 function wld() {
@@ -817,7 +818,11 @@ function wld_tipLines(lon, lat, degPerPx) {
 
 /* ---------- UI ---------- */
 function wld_ui(fn) { return () => { const r = fn(); if (r) { queueToast(r.msg || r.why || ""); flushToasts(); } renderAll(); }; }
-function wld_select(id) { WLD_UI.sel = id; if (typeof UI !== "undefined") UI.tab = "world"; if (typeof renderTabs === "function") renderTabs(); renderAll(); }
+function wld_select(id, toggle) {
+  WLD_UI.sel = toggle && WLD_UI.sel === id ? null : id; WLD_UI.jump = !!WLD_UI.sel;
+  const t = WLD_BY[id]; if (WLD_UI.sel && t && WLD_UI.cont !== "all" && WLD_UI.cont !== t.c) WLD_UI.cont = t.c;
+  if (typeof UI !== "undefined") UI.tab = "world"; if (typeof renderTabs === "function") renderTabs(); renderAll();
+}
 function wld_summary() {
   const W = wld(), own = wld_owned(), pop = own.reduce((a, t) => a + wld_pop(t), 0), L = W.last || {};
   return { n: own.length, pop, inc: L.inc || 0, trade: L.trade || 0, set: L.set || 0, upkeep: L.upkeep || 0,
@@ -840,49 +845,57 @@ function wld_paneWorld() {
     load > cap ? el("div", { class: "small", style: "color:var(--vermilion)", text: "ดินแดนเกินกำลังปกครอง: เสถียรภาพลดลงและภักดีในดินแดนโพ้นทะเลตกลงทุกปี" }) : null,
     Object.keys(W.war).length ? el("div", { class: "small", text: `ศึกโพ้นทะเล: ${Object.keys(W.war).map(wld_oname).join(", ")}` }) : null,
     hint ? el("div", { class: "small muted", text: hint }) : null,
-    el("div", { class: "small muted", text: "คลิกดินแดนบนแผนที่โลก (มุมมอง 🌍 โลก) หรือเลือกจากรายชื่อด้านล่าง" })));
-  const id = WLD_UI.sel && WLD_BY[WLD_UI.sel] ? WLD_UI.sel : null;
-  if (id) out.push(wld_card(id));
+    el("div", { class: "small muted", text: "แตะดินแดนในรายชื่อด้านล่าง หรือบนแผนที่ 🌍 โลก" })));
   out.push(wld_listCard());
   return out;
 }
 function wld_card(id) {
-  const t = WLD_BY[id], s = wld_st(id), st = wld_status(id), mine = s.o === "P";
+  const t = WLD_BY[id], s = wld_st(id), mine = s.o === "P";
   const R = mine ? null : wld_reach(id);
   const res = t.res.filter((k) => WLD_RES[k] && !(WLD_RES[k].from > S.year)).map((k) => WLD_RES[k].n).join(", ");
   const rows = [
-    el("div", { class: "row between" }, el("b", { text: t.n }), st ? tag(st[0], st[1]) : null),
     el("div", { class: "small muted", text: `${WLD_CONT[t.c]} · ${WLD_TER[t.ter].n} · ประชากร ${fmtPop(wld_pop(t))}${res ? ` · ${res}` : ""}` }),
     mine ? el("div", { class: "small", text: `ของ${S.nation} ตั้งแต่ ${fmtYear(s.since)} · ภักดี ${Math.round(s.l)} · ภาษี${WLD_TAX[s.tax === undefined ? 1 : s.tax].n} · พัฒนา ${s.dev || 0}/3${s.gar ? " · มีกองทหาร" : ""} · รายได้ ${Math.round(wld_val(id) * 10) / 10}/ปี` })
       : el("div", { class: "small", text: `เจ้าของ: ${wld_oname(s.o)}${wld_isNat(s.o) ? "" : ` · กำลัง ${Math.round(wld_def(id))}`} · ไมตรี ${Math.round(wld_rel(t))}${wld_atWar(s.o) ? " · กำลังรบกับเรา" : ""}` }),
     R ? el("div", { class: "small muted", text: R.land ? `ทางบก: ${R.land === "grid" ? "จากหัวเมืองชายแดนของเรา" : `ผ่าน${WLD_BY[R.land].n}`}${R.sea ? ` · ทางเรือ ${R.dist}° ใช้เรือ ${R.ships} ลำ` : ""}` : R.sea ? `ทางเรือ ${R.dist}° ใช้เรือรบ ${R.ships} ลำ` : R.presence ? "ติดต่อผ่านสถานีการค้าหรือนิคมใกล้เคียง" : `ยังไปไม่ถึง: ${R.why}` }) : null,
   ];
-  const acts = wld_actions(id).map((a) => el("div", { class: "row between", style: "gap:6px;margin-top:4px" },
-    el("button", { class: "btn sm", disabled: !a.ok || null, title: a.hint || "", onclick: wld_ui(() => wld_act(id, a.id)) }, a.label),
-    el("span", { class: "small muted", style: "flex:1", text: `${a.cost && a.cost !== "—" ? a.cost + " · " : ""}${a.hint || ""}` }),
+  const acts = wld_actions(id).map((a) => el("button", { class: "wact", disabled: !a.ok || null, title: a.hint || "", onclick: wld_ui(() => wld_act(id, a.id)) },
+    el("span", { class: "wl" }, el("b", { text: a.label }), el("small", { text: `${a.cost && a.cost !== "—" ? a.cost + " · " : ""}${a.hint || ""}` })),
     a.odds !== undefined ? tag(`${pct(a.odds)}%`, a.odds >= 0.6 ? "good" : a.odds < 0.3 ? "warn" : "") : null));
-  return el("div", { class: "card" }, ...rows, ...acts,
-    el("button", { class: "btn ghost sm", style: "margin-top:6px", onclick: () => { WLD_UI.sel = null; renderAll(); } }, "ปิด"));
+  return el("div", { class: "wdet" }, ...rows, acts.length ? el("div", { class: "wacts" }, ...acts) : null);
+}
+function wld_row(t, s, R) {
+  const st = wld_status(t.id), on = WLD_UI.sel === t.id;
+  const sub = s.o === "P" ? `ภักดี ${Math.round(s.l)}` : wld_oname(s.o);
+  const btn = el("button", { class: "wrow" + (on ? " on" : ""), "aria-expanded": on ? "true" : "false", onclick: () => wld_select(t.id, true) },
+    el("span", { class: "wl" }, el("b", { text: t.n }), el("small", { text: sub })),
+    st ? tag(st[0], st[1]) : R && !R.contact ? tag("ไกล", "") : tag(R && R.land ? "ทางบก" : "ทางเรือ", ""),
+    el("span", { class: "wchev", "aria-hidden": "true" }, on ? "▾" : "▸"));
+  if (!on) return btn;
+  const box = el("div", { class: "wsel" }, btn, wld_card(t.id));
+  if (WLD_UI.jump) { WLD_UI.jump = false; setTimeout(() => { if (box.isConnected) box.scrollIntoView({ block: "start" }); }, 0); }
+  return box;
 }
 function wld_listCard() {
-  const W = wld(), B = wld_bases(), all = WLD_UI.all, rows = [];
+  const W = wld(), B = wld_bases(), all = WLD_UI.all, sel = WLD_UI.sel && WLD_BY[WLD_UI.sel] ? WLD_UI.sel : null, by = {};
   for (const c of WLD_CONT_ORDER) {
-    const ts = WLD_T.filter((t) => t.c === c).map((t) => ({ t, s: W.t[t.id], R: W.t[t.id].o === "P" ? null : wld_reach(t.id, B) }))
-      .filter((x) => all || x.s.o === "P" || (x.R && x.R.contact) || x.s.tr || x.s.po || x.s.se > 0);
-    if (!ts.length) continue;
-    rows.push(el("div", { class: "small", style: "margin-top:6px;font-weight:600", text: WLD_CONT[c] }));
-    ts.forEach(({ t, s, R }) => {
-      const st = wld_status(t.id);
-      rows.push(el("div", { class: "row between", style: "gap:6px" },
-        el("button", { class: "btn ghost sm", style: "padding:1px 6px;text-align:left", onclick: () => wld_select(t.id) }, t.n),
-        el("span", { class: "small muted", style: "flex:1;text-align:right", text: s.o === "P" ? `ภักดี ${Math.round(s.l)}` : wld_oname(s.o) }),
-        st ? tag(st[0], st[1]) : R && !R.contact ? tag("ไกล", "") : tag(R && R.land ? "ทางบก" : "ทางเรือ", "")));
-    });
+    by[c] = WLD_T.filter((t) => t.c === c).map((t) => ({ t, s: W.t[t.id], R: W.t[t.id].o === "P" ? null : wld_reach(t.id, B) }))
+      .filter((x) => all || x.t.id === sel || x.s.o === "P" || (x.R && x.R.contact) || x.s.tr || x.s.po || x.s.se > 0);
   }
+  const conts = WLD_CONT_ORDER.filter((c) => by[c].length);
+  if (WLD_UI.cont !== "all" && !conts.includes(WLD_UI.cont)) WLD_UI.cont = "all";
+  const total = conts.reduce((a, c) => a + by[c].length, 0), rows = [];
+  for (const c of conts) {
+    if (WLD_UI.cont !== "all" && WLD_UI.cont !== c) continue;
+    rows.push(el("div", { class: "whead" }, `${WLD_CONT_ICON[c] || ""} ${WLD_CONT[c]}`));
+    by[c].forEach(({ t, s, R }) => rows.push(wld_row(t, s, R)));
+  }
+  const chips = conts.length > 1 ? pickChips({ label: "ทวีป", cls: "sm wcont", value: WLD_UI.cont, onChange: (v) => { WLD_UI.cont = v; renderPane(); },
+    items: [{ v: "all", icon: "🌐", t: "ทุกทวีป", sub: `${total}` }].concat(conts.map((c) => ({ v: c, icon: WLD_CONT_ICON[c], t: WLD_CONT[c], sub: `${by[c].length}` }))) }) : null;
   return el("div", { class: "card" },
     el("div", { class: "row between" }, el("b", { text: "ดินแดนทั่วโลก" }),
       el("button", { class: "btn ghost sm", onclick: () => { WLD_UI.all = !WLD_UI.all; renderAll(); } }, all ? "เฉพาะที่ไปถึง" : "แสดงทั้งหมด")),
-    rows.length ? null : el("div", { class: "small muted", text: "ยังไม่มีดินแดนใดที่เราไปถึง" }), ...rows);
+    chips, rows.length ? null : el("div", { class: "small muted", text: "ยังไม่มีดินแดนใดที่เราไปถึง" }), el("div", { class: "wlist" }, ...rows));
 }
 function wld_paneOverview() {
   const sm = wld_summary(); if (!sm.n && !sm.nSe && !sm.nTr) return [];
@@ -896,7 +909,7 @@ MODS.push({
   tick(dt, d) { wld_tick(dt, d); },
   pane(tab) { if (!S || !S.player) return []; if (tab === "world") return wld_paneWorld(); if (tab === "overview") return wld_paneOverview(); return []; },
   drawWorld(c, ox, oy, cs, view) { wld_draw(c, ox, oy, cs, view); },
-  worldClick(lon, lat, px) { if (typeof UI !== "undefined" && UI.view === "sea") return; const id = wld_hit(lon, lat, px, 10); if (id) wld_select(id); },
+  worldClick(lon, lat, px) { if (typeof UI !== "undefined" && UI.view === "sea") return; const id = wld_hit(lon, lat, px, 16); if (id) wld_select(id); },
   worldTip(lon, lat, px) { return wld_tipLines(lon, lat, px); },
   load() { if (S.player.wld) wld(); },
   fuzz(r) {
@@ -934,6 +947,7 @@ GUIDE_MOD.push({ id: "wld_formulas", title: "ดินแดนโพ้นท�
 
 /* ---------- English ---------- */
 Object.assign(I18N_MOD, {
+  "แตะดินแดนในรายชื่อด้านล่าง หรือบนแผนที่ 🌍 โลก": "Tap a land in the list below or on the 🌍 world map", "ทวีป": "Continent", "ทุกทวีป": "All continents",
   "เอเชียใต้": "South Asia", "เอเชียกลาง": "Central Asia", "ตะวันออกกลาง": "Middle East", "รัสเซียและไซบีเรีย": "Russia and Siberia", "ยุโรป": "Europe",
   "แอฟริกา": "Africa", "อเมริกาเหนือ": "North America", "อเมริกากลางและใต้": "Central and South America", "ออสเตรเลียและโอเชียเนีย": "Australia and Oceania",
   "ที่ราบ": "plains", "ที่ราบสูง": "plateau", "เทือกเขา": "mountains", "ป่าดิบชื้น": "rainforest", "ทะเลทราย": "desert", "ทุ่งหญ้า": "steppe", "ป่าสน": "taiga",

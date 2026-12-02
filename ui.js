@@ -75,7 +75,7 @@ function resetGameUI() {
   if (typeof UIDEV !== "undefined") { UIDEV.build = { rid: null, text: "", result: null, busy: false, stream: "" }; UIDEV.canalTo = {}; UIDEV.provSel = {}; UIDEV.provDraft = { regs: [], type: "changwat", name: "" }; UIDEV.capPick = null; }
 }
 const SAVE_KEY = "khwan_save_v1";
-const GAME_VERSION = "1.28";
+const GAME_VERSION = "1.29";
 
 /* ---------- Boot ---------- */
 function boot(hotData) {
