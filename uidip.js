@@ -59,7 +59,10 @@ function warPanel() {
   wars.forEach((w) => {
     const sc = warScore(w), nb = navalBalance(w), A = ourField(w), E = theirField(w);
     const side = warSide(w).map((id) => S.polities[id].name);
-    const sel = el("select", { "aria-label": "เลือกเมืองที่จะล้อม" }, siegeTargets(w).map((rid) => el("option", { value: rid, text: `${REG[rid].name} (${S.polities[S.regions[rid].owner].name}) ~${Math.round(siegeRate(w, rid, true))}%/ปี` })));
+    const tg = siegeTargets(w); if (!UI.siegePick) UI.siegePick = {};
+    if (!tg.includes(UI.siegePick[w.id])) UI.siegePick[w.id] = tg[0];
+    const sel = pickChips({ label: "เลือกเมืองที่จะล้อม", value: UI.siegePick[w.id], onChange: (v) => { UI.siegePick[w.id] = v; renderPane(); },
+      items: tg.map((rid) => ({ v: rid, icon: "🏰", t: REG[rid].name, sub: `${S.polities[S.regions[rid].owner].name} · ~${Math.round(siegeRate(w, rid, true))}%/ปี` })) });
     out.push(el("div", { class: "card", style: "border-color:var(--vermilion)" },
       el("div", { class: "row between" }, el("b", { text: `สงครามกับ${side.join(" + ")}` }), el("span", { class: "small muted", text: `${w.by === "P" ? "เราประกาศ" : "เขาประกาศ"} ${fmtYear(w.start)} · ${S.year - w.start} ปี` })),
       el("div", { class: "row between small", style: "margin-top:6px" }, el("span", { text: "คะแนนสงคราม" }), el("b", { class: "num", style: `color:var(${sc >= 0 ? "--jade" : "--vermilion"})`, text: (sc > 0 ? "+" : "") + sc })),
@@ -69,7 +72,7 @@ function warPanel() {
       el("div", { class: "row", style: "gap:6px;margin-top:8px;flex-wrap:wrap" }, Object.entries(STANCES).map(([k, T]) => el("button", { class: "btn sm" + (w.stance === k ? "" : " ghost"), title: T.desc, onclick: () => { w.stance = k; renderAll(); } }, T.name))),
       el("div", { class: "small", style: "margin-top:8px", text: `แนวรบของเรา ${w.sieges.length}/${maxFronts(w)}` }),
       w.sieges.map((s) => el("div", { class: "row between small", style: "gap:8px" }, el("span", { text: `ล้อม${REG[s.r].name}` }), el("div", { style: "flex:1" }, bar(s.prog, "gold")), el("button", { class: "btn ghost sm", onclick: () => { liftSiege(w, s.r); renderAll(); } }, "ถอน"))),
-      w.sieges.length < maxFronts(w) && sel.options.length ? el("div", { class: "row", style: "gap:6px;margin-top:4px" }, sel, el("button", { class: "btn sm", onclick: () => { const r = startSiege(w, sel.value); queueToast(r.msg || r.why); flushToasts(); renderAll(); } }, "ล้อม")) : null,
+      w.sieges.length < maxFronts(w) && tg.length ? el("div", { style: "margin-top:4px" }, sel, el("button", { class: "btn sm", onclick: () => { const r = startSiege(w, UI.siegePick[w.id]); queueToast(r.msg || r.why); flushToasts(); renderAll(); } }, `ล้อม${REG[UI.siegePick[w.id]].name}`)) : null,
       w.esieges.length ? el("div", { class: "small", style: "margin-top:8px;color:var(--vermilion)", text: "ข้าศึกล้อมเมืองของเรา" }) : null,
       w.esieges.map((s) => el("div", { class: "row between small", style: "gap:8px" }, el("span", { text: REG[s.r].name }), el("div", { style: "flex:1" }, bar(s.prog)))),
       (w.taken.length || w.lost.length) ? el("div", { class: "small muted", style: "margin-top:6px", text: [w.taken.length ? `ยึดได้: ${w.taken.map((r) => REG[r].name).join(", ")}` : "", w.lost.length ? `เสียไป: ${w.lost.map((r) => REG[r].name).join(", ")}` : ""].filter(Boolean).join(" · ") }) : null,

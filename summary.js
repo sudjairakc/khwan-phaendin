@@ -17,11 +17,11 @@ function sumData() {
   const vassals = Object.values(S.polities).filter((p) => p.alive && p.tributeTo === "P").length;
   const civ = typeof civProgress === "function" ? civProgress() : Math.round(P.techs.length / Object.keys(DATA.TECHS).length * 100);
   const score = Math.round(peakReg * 40 + d.nReg * 60 + Math.log10(Math.max(10, d.pop)) * 120 + civ * 12 + (P.quests || []).length * 30
-    + S.divergences.length * 8 + overseas * 60 + vassals * 25 + (P.solar || 0) * 4 + (S.gameOver ? -300 : 0) + (typeof orgPts === "function" ? orgPts() : 0));
+    + S.divergences.length * 8 + overseas * 60 + vassals * 25 + (P.solar || 0) * 4 + (S.gameOver ? -300 : 0) + (typeof orgPts === "function" ? orgPts() : 0) + (typeof pthPts === "function" ? pthPts() : 0));
   return { P, d, start, end: S.year, years: S.year - start, peakReg, peakPop, regions: d.nReg, pop: d.pop, civ, techs: P.techs.length,
     techTotal: Object.keys(DATA.TECHS).length, rulers, overseas, space, twists, wars, vassals, quests: (P.quests || []).length,
     divs: S.divergences.length, religion: P.religion ? P.religion.name : "", gov: typeof govOpt === "function" && P.gov ? govOpt("source", P.gov.source).name : "",
-    seed: S.seed, lost: !!S.gameOver, score, route: typeof orgName === "function" ? orgName() : "", title: sumTitle(d, peakReg, overseas, civ, vassals) };
+    seed: S.seed, lost: !!S.gameOver, score, route: typeof orgName === "function" ? orgName() : "", path: typeof pthName === "function" ? pthName() : "", title: sumTitle(d, peakReg, overseas, civ, vassals) };
 }
 /* an epithet the realm earned */
 function sumTitle(d, peakReg, overseas, civ, vassals) {
@@ -49,7 +49,7 @@ function sumHighlights(n) {
 function sumShareText(D) {
   return `ขวัญแผ่นดิน · ${D.title}\n${S.nation} ${fmtYear(D.start)} – ${fmtYear(D.end)}\n`
     + `ดินแดน ${D.regions} (สูงสุด ${D.peakReg}) · ประชากร ${fmtPop(D.pop)} · วิทยาการ ${D.civ}%${D.overseas ? ` · โพ้นทะเล ${D.overseas}` : ""}\n`
-    + `${D.route ? `${D.route} · ` : ""}คะแนน ${D.score.toLocaleString("th-TH")} · seed ${D.seed}\n#ขวัญแผ่นดิน #ประวัติศาสตร์ทางเลือก`;
+    + `${D.route ? `${D.route} · ` : ""}${D.path ? `${D.path} · ` : ""}คะแนน ${D.score.toLocaleString("th-TH")} · seed ${D.seed}\n#ขวัญแผ่นดิน #ประวัติศาสตร์ทางเลือก`;
 }
 
 /* ---------- the image card (1080 × 1350, fits feeds) ---------- */

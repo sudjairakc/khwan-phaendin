@@ -23,7 +23,7 @@ function aupSet(k, on) { aup().on[k] = !!on; if (k === "mil_army" && !on) aupArm
 function aupNote(grp, t) { const A = aup(); A.last[grp] = { y: S.year, t }; if (typeof autoNote === "function") autoNote(`${grp === "mil" ? "ทหาร" : "การทูต"}: ${t}`); }
 function aupCash(cost) { return S.player.treasury - cost >= (typeof autoReserve === "function" ? autoReserve() : 30); }
 function aupInfl(cost) { return S.player.influence - cost >= (aup().inflKeep || 30); }
-function aupDue(k) { const A = aup(); if (!A.on[k] || (A.nx[k] || -1e9) > S.year) return false; A.nx[k] = S.year + (AUTO_GAP[k] || 1); return true; }
+function aupDueYear(k) { const A = aup(); if (!A.on[k] || (A.nx[k] || -1e9) > S.year) return false; A.nx[k] = S.year + (AUTO_GAP[k] || 1); return true; }
 function aupForeignRegions() { return Object.keys(S.regions).filter((id) => { const r = S.regions[id]; return r.owner !== "P" && S.polities[r.owner] && S.polities[r.owner].alive; }); }
 
 /* ---- military ---- */
@@ -141,8 +141,15 @@ function aupRoutes() {
 
 MODS.push({
   id: "auto",
-  tick(dt) {
+  tick(dt) { if (typeof autoModeOnce === "function" && autoModeOnce()) return; aupRun(false); },
+  autoOnce() { aupRun(true); },
+  fuzz(r) { const ks = Object.keys(AUTO_POL); const k = ks[Math.floor(r() * ks.length)]; aupSet(k, r() < 0.75); if (r() < 0.2) aup().inflKeep = [10, 30, 50][Math.floor(r() * 3)];
+    if (r() < 0.05) S.settings.autoMode = r() < 0.5 ? "once" : "always"; if (r() < 0.1) autoRunOnce(); },
+});
+/* one pass of the switched-on military and diplomacy jobs; force = the player asked for one round, so ignore the waiting gaps */
+function aupRun(force) {
     const A = aup(); if (!Object.values(A.on).some(Boolean)) return;
+    const aupDue = force ? (k) => { if (!A.on[k]) return false; A.nx[k] = S.year + (AUTO_GAP[k] || 1); return true; } : aupDueYear;
     if (A.on.mil_army) aupArmy();
     if (aupDue("mil_siege")) aupSiege();
     if (aupDue("mil_peace")) aupPeace();
@@ -155,9 +162,7 @@ MODS.push({
     if (aupDue("dip_routes")) aupRoutes();
     if (aupDue("dip_miss")) aupForeignAct("mission", "ส่งธรรมทูต", 6);
     if (aupDue("dip_teach")) aupForeignAct("fth_teach", "ส่งครูภาษา", 6);
-  },
-  fuzz(r) { const ks = Object.keys(AUTO_POL); const k = ks[Math.floor(r() * ks.length)]; aupSet(k, r() < 0.75); if (r() < 0.2) aup().inflKeep = [10, 30, 50][Math.floor(r() * 3)]; },
-});
+}
 
 /* what each switch is doing right now (shown beside it) */
 function aupStatus(k) {
@@ -195,7 +200,7 @@ function aupCard(grp, title) {
 function aupInflCard() {
   const A = aup();
   return el("div", { class: "row small", style: "gap:8px;margin:4px 0 8px" }, el("span", { class: "muted", text: "อิทธิพลที่ระบบอัตโนมัติไม่แตะ" }),
-    el("select", { "aria-label": "อิทธิพลสำรอง", style: "width:auto", onchange: (e) => { A.inflKeep = +e.target.value; renderAll(); } }, [10, 30, 50, 70].map((v) => el("option", { value: v, selected: (A.inflKeep || 30) === v || null }, `${v}`))));
+    pickChips({ label: "อิทธิพลสำรอง", cls: "sm", value: A.inflKeep || 30, onChange: (v) => { A.inflKeep = v; renderAll(); }, items: [10, 30, 50, 70].map((v) => ({ v, icon: "✨", t: String(v) })) }));
 }
 MODS.push({ id: "auto_ui", autoTop() { return [el("h3", { text: "ทหารและการทูต" }), aupInflCard(), aupCard("mil", "ทหารอัตโนมัติ"), aupCard("dip", "การทูตอัตโนมัติ")]; } });
 

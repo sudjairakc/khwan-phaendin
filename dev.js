@@ -96,10 +96,10 @@ function provSpecError(spec) {
   if (!spec.regs || !spec.regs.length) return "ยังไม่ได้เลือกพื้นที่";
   if (spec.regs.some((id) => !S.regions[id] || S.regions[id].owner !== "P")) return "เลือกได้เฉพาะพื้นที่ของเรา";
   const A = DATA.ADMIN[spec.type]; if (!A) return "ไม่รู้จักแบบการปกครองนี้";
-  if (spec.op === "merge" && (!P.provinces[spec.into] || !P.provinces[spec.pid] || spec.into === spec.pid)) return "เลือกเขตที่จะรวมให้ถูกต้อง";
+  const mp = spec.op === "merge" ? (spec.pids || [spec.pid]) : [];
+  if (spec.op === "merge" && (!mp.length || !P.provinces[spec.into] || mp.some((x) => !P.provinces[x] || x === spec.into))) return "เลือกเขตที่จะรวมให้ถูกต้อง";
   const total = spec.op === "merge" ? P.provinces[spec.into].regs.length + spec.regs.length : spec.regs.length;
   if (A.maxRegs && total > A.maxRegs) return `${A.name}มีได้ไม่เกิน ${A.maxRegs} พื้นที่`;
-  if (spec.op === "merge" && (!P.provinces[spec.into] || !P.provinces[spec.pid] || spec.into === spec.pid)) return "เลือกเขตที่จะรวมให้ถูกต้อง";
   return null;
 }
 function provNeedsRoll(spec) { return spec.regs.some((id) => { const p = provOf(id); return !p || p.type !== spec.type; }); }
@@ -128,10 +128,13 @@ function applyProvince(spec, roll) {
   }
   else if (spec.op === "type") { pid = spec.pid; P.provinces[pid].type = spec.type; P.provinces[pid].since = S.year; }
   else if (spec.op === "merge") {
-    pid = spec.into; const a = P.provinces[pid], b = P.provinces[spec.pid];
+    pid = spec.into; const a = P.provinces[pid];
     if (!a.parts) a.parts = [{ name: a.name, type: a.type, regs: a.regs.slice(), seat: a.seat, y: S.year }];
-    a.parts.push({ name: b.name, type: b.type, regs: b.regs.slice(), seat: b.seat, y: S.year, auto: b.auto || null }, ...(b.parts || []).slice(1));
-    a.regs.push(...b.regs); delete P.provinces[spec.pid];
+    (spec.pids || [spec.pid]).forEach((bid) => { // v1.26: several provinces can merge in one go
+      const b = P.provinces[bid]; if (!b || bid === pid) return;
+      a.parts.push({ name: b.name, type: b.type, regs: b.regs.slice(), seat: b.seat, y: S.year, auto: b.auto || null }, ...(b.parts || []).slice(1));
+      a.regs.push(...b.regs); delete P.provinces[bid];
+    });
   }
   if (needRoll) P.shock = clamp(P.shock + od.shock, 0, 100);
   if (outcome === "partial") spec.regs.forEach((id) => { S.regions[id].loyalty = clamp(S.regions[id].loyalty - 8, 0, 100); });
@@ -472,12 +475,15 @@ function enqueueTech(id) {
   return added;
 }
 function dequeueTech(id) { const P = S.player; P.rqueue = (P.rqueue || []).filter((k) => k !== id); }
-function nextResearch() {
+/* v1.26: automation mode. "always" (default): the switched-on systems act every year by themselves.
+ * "once": they act only when the player asks for one round (autoRunOnce), like a turn-based game. */
+function autoModeOnce() { return !!(S.settings && S.settings.autoMode === "once"); }
+function nextResearch(force) {
   const P = S.player; if (!P.rqueue) P.rqueue = [];
   P.rqueue = P.rqueue.filter((k) => DATA.TECHS[k] && !hasTech(k) && k !== P.research);
   const i = P.rqueue.findIndex(canResearch);
   if (i >= 0) { P.research = P.rqueue.splice(i, 1)[0]; return true; }
-  if (S.settings && S.settings.autoResearch) {
+  if (S.settings && S.settings.autoResearch && (force || !autoModeOnce())) {
     const av = Object.keys(DATA.TECHS).filter(canResearch).sort((a, b) => techCost(a) - techCost(b));
     if (av.length) { P.research = av[0]; return true; }
   }
@@ -542,11 +548,11 @@ function rouseTown(pid) {
 
 /* ---------- v1.12: automatic building per town / province ---------- */
 const AUTO_FOCUS = {
-  balanced:  { name: "สมดุล", w: {} },
-  economy:   { name: "เศรษฐกิจและการค้า", w: { farm: 3, market: 3, road: 2, port: 2.5, industry: 2.5, power: 2 } },
-  military:  { name: "การทหาร", w: { fort: 3.5, road: 2, industry: 2, port: 1.5, power: 1.5 } },
-  knowledge: { name: "ความรู้", w: { school: 3.5, lab: 3.5, post: 2, health: 1.5 } },
-  people:    { name: "ความเป็นอยู่", w: { health: 3, farm: 2.5, city: 2.5, shrine: 2, school: 1.5 } },
+  balanced:  { name: "สมดุล", icon: "⚖️", w: {} },
+  economy:   { name: "เศรษฐกิจและการค้า", icon: "💰", w: { farm: 3, market: 3, road: 2, port: 2.5, industry: 2.5, power: 2 } },
+  military:  { name: "การทหาร", icon: "⚔️", w: { fort: 3.5, road: 2, industry: 2, port: 1.5, power: 1.5 } },
+  knowledge: { name: "ความรู้", icon: "📚", w: { school: 3.5, lab: 3.5, post: 2, health: 1.5 } },
+  people:    { name: "ความเป็นอยู่", icon: "🏡", w: { health: 3, farm: 2.5, city: 2.5, shrine: 2, school: 1.5 } },
 };
 /* best next upgrade for a region: highest focus weight per cost, lowest level first */
 function autoPick(rid, focus) {
@@ -582,22 +588,33 @@ function buildAllNow(pid) {
 }
 function setAutoBuild(pid, focus) { const p = S.player.provinces[pid]; if (p) p.auto = focus && AUTO_FOCUS[focus] ? focus : null; }
 /* each year the governors spend up to 25% of the treasury above the reserve on the towns set to automatic */
-function autoBuildTick(dt) {
+function autoBuildTick(dt, force) {
+  if (!force && autoModeOnce()) return;
   const P = S.player, all = provList(); const provs = all.filter((p) => p.auto);
   if (!provs.length && !all.some((p) => p.autoCanal || p.autoWorks)) return;
   // the governors' fund: each year 25% of the treasury above the reserve is set aside; unspent allowance carries over
   const E = P.eco, gross = E && E.last ? E.last.gross : 2, cap = Math.max(60, gross * 8);
-  P.autoFund = Math.min(cap, (P.autoFund || 0) + Math.max(0, P.treasury - autoReserve()) * Math.min(1, 0.25 * dt));
+  if (!force) P.autoFund = Math.min(cap, (P.autoFund || 0) + Math.max(0, P.treasury - autoReserve()) * Math.min(1, 0.25 * dt));
   if (!P.autoStat) P.autoStat = {};
-  let budget = P.autoFund;
+  const fund0 = P.autoFund || 0, start = force ? Math.max(fund0, P.treasury - autoReserve()) : fund0; // one round asked for: everything above the reserve
+  let budget = start;
   for (const p of provs) {
     const r = autoFill(p.regs, p.auto, budget); budget -= r.spent;
     const st = P.autoStat[p.id] = P.autoStat[p.id] || {}; st.y = S.year; st.wait = autoWhy(r.why, budget);
     if (r.n) { st.last = { y: S.year, t: r.started.slice(0, 3).join(", ") + (r.started.length > 3 ? ` และอีก ${r.started.length - 3} งาน` : "") }; autoNote(`${provTitle(p)}: เริ่ม${st.last.t}`); }
   }
   budget = autoExtraTick(budget);
-  P.autoFund = Math.max(0, budget);
+  P.autoFund = force ? Math.max(0, fund0 - (start - budget)) : Math.max(0, budget);
   for (const id in P.autoStat) if (!P.provinces[id]) delete P.autoStat[id];
+}
+/* one round of every switched-on system, now (works in either mode) */
+function autoRunOnce() {
+  const P = S.player, h0 = (P.autoHist || []).length, r0 = P.research;
+  autoBuildTick(1, true);
+  if (!P.research) nextResearch(true);
+  modHook("autoOnce");
+  const n = (P.autoHist || []).length - h0 + (P.research && P.research !== r0 ? 1 : 0);
+  return n;
 }
 function autoWhy(w, budget) {
   if (w.reserve) return `รอเงิน: ทรัพย์ต้องเหลือเกินเงินสำรอง ${Math.round(autoReserve())} (งานถัดไป ${w.need})`;

@@ -181,7 +181,7 @@ function dynCard() {
   if (!dynastic()) return el("div", { class: "card small muted", style: "margin-top:8px", text: `${DATA.GOV.succession.opts[P.gov.succession].name}: ผู้นำมาจากการเลือก ดำรงตำแหน่งตามวาระ ไม่สืบสายเลือด · ผู้นำในอดีต ${D.past.length} คน${D.family.length ? ` · ${D.house} ยังอยู่ ${D.family.length} คน` : ""}` });
   const heir = chosenHeir(), def = defaultHeir();
   const fam = D.family.slice().sort((a, b) => b.age - a.age);
-  const eduSel = el("select", { "aria-label": "วิชาที่จะให้เรียน", onchange: (e) => { UIDYN.edu = e.target.value; } }, Object.entries(EDU).map(([k, E]) => el("option", { value: k, selected: UIDYN.edu === k || null, text: `${E.name} (${E.desc})` })));
+  const eduSel = pickChips({ label: "วิชาที่จะให้เรียน", cls: "wide", value: UIDYN.edu, onChange: (v) => { UIDYN.edu = v; }, items: Object.entries(EDU).map(([k, E], i) => ({ v: k, icon: { rule: "📜", war: "⚔️", faith: "🕉️", learn: "📚", trade: "💰" }[k] || "📚", t: E.name, sub: E.desc })) });
   const row = (m) => el("div", { style: "padding:6px 0;border-bottom:1px dashed #2c251e" },
     el("div", { class: "row between" }, el("div", {}, el("b", { text: m.name }), el("span", { class: "small muted", text: ` · ${kinName(m)} · อายุ ${Math.floor(m.age)} · ความสามารถ ${m.ability.toFixed(1)}/10` })),
       el("div", { class: "tags" }, heir && heir.id === m.id ? tag("ทายาท", "gold") : null, def && def.id === m.id && (!heir || heir.id !== m.id) ? tag("ทายาทตามกฎ") : null)),
@@ -196,6 +196,6 @@ function dynCard() {
     el("div", { class: "small muted", text: `กฎสืบทอด: ${DATA.GOV.succession.opts[P.gov.succession].name}` }),
     el("details", { open: UIDYN.open || null, ontoggle: (e) => { UIDYN.open = e.target.open; }, style: "margin-top:6px" },
       el("summary", { class: "small", style: "cursor:pointer", text: `ครอบครัว ${fam.length} คน · ผู้นำในอดีต` }),
-      fam.length ? [el("div", { class: "row small", style: "gap:6px;margin:6px 0" }, el("span", { text: "วิชาที่จะให้เรียน" }), eduSel), el("div", { class: "list" }, fam.map(row))] : el("p", { class: "small muted", text: "ยังไม่มีลูกหลาน" }),
+      fam.length ? [el("div", { class: "small", style: "margin:6px 0" }, el("div", { text: "วิชาที่จะให้เรียน" }), eduSel), el("div", { class: "list" }, fam.map(row))] : el("p", { class: "small muted", text: "ยังไม่มีลูกหลาน" }),
       past.length ? el("div", { class: "small muted", style: "margin-top:8px" }, el("div", { text: "ผู้นำในอดีต (ล่าสุดก่อน)" }), past.map((x) => el("div", { text: `${x.name} · ${x.house} · ${fmtYear(x.from)}–${fmtYear(x.to)} · ความสามารถ ${x.ability}` }))) : null));
 }

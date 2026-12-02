@@ -448,10 +448,11 @@ function fth_langSummary() {
 }
 
 /* ---------- pane (religion tab) ---------- */
-function fth_doctrineSelect(field, opts, none) {
-  return el("select", { style: "width:auto;max-width:48%", onchange: (e) => { fth_ui[field] = e.target.value; renderAll(); } },
-    el("option", { value: "", selected: !fth_ui[field] || null }, none),
-    ...opts.map((k) => el("option", { value: k, selected: fth_ui[field] === k || null }, DATA.DOCTRINES[k].name)));
+/* v1.26: pick up to two doctrines to drop and up to two to take (chips instead of four dropdowns) */
+function fth_doctrinePick(fields, opts, label, icon) {
+  const cur = fields.map((f) => fth_ui[f]).filter(Boolean);
+  return pickChips({ multi: true, label, cls: "sm", value: cur, onChange: (v) => { const k = v.slice(-2); fields.forEach((f, i) => { fth_ui[f] = k[i] || ""; }); renderAll(); },
+    items: opts.map((k) => ({ v: k, icon, t: DATA.DOCTRINES[k].name })) });
 }
 function fth_pane() {
   const P = S.player, F = fth(), key = ourFaith(), R = P.religion, out = [];
@@ -470,8 +471,8 @@ function fth_pane() {
     out.push(el("div", { class: "card" },
       el("div", { class: "row between" }, el("b", { text: "ปฏิรูปศาสนา" }), tag(`ความขัดแย้งในวัด ${Math.round(F.tension)}`, F.tension >= 40 ? "warn" : "")),
       el("div", { class: "small muted", text: `เปลี่ยนหลักคำสอนได้ครั้งละ 1–2 ข้อ นักบวชอาจไม่พอใจ ความขัดแย้งถึง 40 อาจแตกนิกาย` }),
-      el("div", { class: "row between", style: "margin-top:4px" }, fth_doctrineSelect("o1", R.doctrines, "— ไม่เลิก —"), fth_doctrineSelect("i1", others, "— ไม่รับ —")),
-      el("div", { class: "row between", style: "margin-top:4px" }, fth_doctrineSelect("o2", R.doctrines, "— ไม่เลิก —"), fth_doctrineSelect("i2", others, "— ไม่รับ —")),
+      el("div", { class: "small", style: "margin-top:6px", text: "เลิกหลักคำสอน (เลือกได้ไม่เกิน 2)" }), fth_doctrinePick(["o1", "o2"], R.doctrines, "หลักคำสอนที่จะเลิก", "➖"),
+      el("div", { class: "small", text: "รับหลักคำสอนใหม่ (เลือกได้ไม่เกิน 2)" }), fth_doctrinePick(["i1", "i2"], others, "หลักคำสอนที่จะรับ", "➕"),
       el("div", { class: "row between", style: "margin-top:6px" },
         tag(k.ok ? `อิทธิพล ${k.cost} · โอกาส ${pct(k.p)}%` : k.why, k.ok ? "gold" : ""),
         el("button", { class: "btn sm", disabled: !k.ok || null, title: k.why || "", onclick: () => {

@@ -642,12 +642,13 @@ function dplPane() {
   } else {
     const k = dplFoundInfo();
     if (k) {
-      const sel = el("select", { "aria-label": "เลือกชื่อองค์การ" }, dplNames().map((n) => el("option", { value: n, text: n })));
+      const names = dplNames(); if (!names.includes(UI.dplName)) UI.dplName = names[0];
+      const sel = pickChips({ label: "เลือกชื่อองค์การ", cls: "wide", value: UI.dplName, onChange: (v) => { UI.dplName = v; renderPane(); }, items: names.map((n) => ({ v: n, icon: "🤝", t: n })) });
       out.push(el("div", { class: "card" },
         el("div", { class: "row between" }, el("b", { text: dplModern() ? "ก่อตั้งองค์การระหว่างประเทศ" : "ก่อตั้งสมาพันธ์" }), tag(`ทรัพย์ ${k.cost} อิทธิพล 20`, "")),
         el("div", { class: "small muted", text: k.founders.length ? `สมาชิกแรกเริ่ม: ${k.founders.map(polName).join(", ")}` : "ยังไม่มีรัฐที่พร้อมร่วมก่อตั้ง" }),
-        el("div", { class: "row", style: "gap:6px;margin-top:6px;flex-wrap:wrap" }, sel,
-          el("button", { class: "btn sm", disabled: !k.ok || null, title: k.why || "", onclick: () => { const r = dplFound(sel.value); queueToast(r.msg); flushToasts(); renderAll(); } }, "ก่อตั้ง")),
+        el("div", { style: "margin-top:6px" }, sel,
+          el("button", { class: "btn sm", disabled: !k.ok || null, title: k.why || "", onclick: () => { const r = dplFound(UI.dplName); queueToast(r.msg); flushToasts(); renderAll(); } }, "ก่อตั้ง")),
         k.ok ? null : el("div", { class: "small muted", text: k.why })));
     }
   }

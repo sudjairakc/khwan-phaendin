@@ -234,6 +234,7 @@ DATA.ADMIN = {
   special:  { name: "เขตปกครองพิเศษ", full: "เขตปกครองพิเศษ / มหานคร", origin: -500, weight: 0.8, tax: 1.2, central: 0.5, loy: 3, loyDiverse: 4, dist: 0.8, trade: 4, popCap: 0.15, maxRegs: 1,
               desc: "เมืองท่าหรือมหานครที่มีกฎของตัวเอง ค้าขายเก่ง ได้ภาษีสูง ตั้งได้ทีละ 1 พื้นที่ (นครรัฐการค้า ฮ่องกง กรุงเทพมหานคร)" },
 };
+Object.entries({ muang: "🏘️", monthon: "🏯", changwat: "🏛️", rat: "📜", special: "🌆" }).forEach(([k, ic]) => { if (DATA.ADMIN[k]) DATA.ADMIN[k].icon = ic; }); // v1.26 picker icons
 /* How well each province type sits with the national provincial policy (gov.provinces) — added to the dice odds */
 DATA.ADMIN_FIT = {
   confed:  { muang: 0.15, monthon: -0.05, changwat: -0.2, rat: 0.1, special: 0 },
